@@ -1,0 +1,1546 @@
+[
+    {
+        "id": "b819b518ed5693ae",
+        "type": "tab",
+        "label": "SPY Butterfly - LIVE",
+        "disabled": false,
+        "info": "Iron Butterfly strategy for SPY - Opens Monday 9:38 AM (Optimal), 10 contracts, Expires Friday"
+    },
+    {
+        "id": "f1b402aa7899aa17",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Initialize API Keys",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "init",
+        "payloadType": "str",
+        "x": 140,
+        "y": 60,
+        "wires": [
+            [
+                "2dcdd05549adcdca"
+            ]
+        ]
+    },
+    {
+        "id": "2dcdd05549adcdca",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Set API Keys",
+        "func": "\n\n// Strategy Configuration - Iron Butterfly\nflow.set(\"underlying\", \"SPY\");\nflow.set(\"quantity\", 1);\nflow.set(\"wingWidth\", 1); // Width between ATM short strikes and long strikes\n\nmsg.payload = {\n    status: \"API Keys Initialized - Iron Butterfly\",\n    underlying: \"SPY\",\n    quantity: flow.get(\"quantity\"),\n    wingWidth: 10\n};\n\nflow.set(\"tradeCounter\", 0)\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 60,
+        "wires": [
+            [
+                "26bab7f08bfe9325"
+            ]
+        ]
+    },
+    {
+        "id": "26bab7f08bfe9325",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Init Debug",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 550,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "de7e4fd37519da79",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "d": true,
+        "name": "Monday 9:40 AM Trigger",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "40 09 * * 1",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "open_iron_butterfly",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 140,
+        "wires": [
+            [
+                "6b85748af7e71cf2"
+            ]
+        ]
+    },
+    {
+        "id": "92fef589cce8cc5c",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Manual Test Trigger",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "open_iron_butterfly",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 200,
+        "wires": [
+            [
+                "6b85748af7e71cf2"
+            ]
+        ]
+    },
+    {
+        "id": "6b85748af7e71cf2",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Calculate Friday Expiry",
+        "func": "// Calculate the coming Friday expiration date\nconst now = new Date();\nconst dayOfWeek = now.getDay();\n\n// Calculate days until Friday (5 = Friday)\nlet daysUntilFriday = 5 - dayOfWeek;\nif (daysUntilFriday <= 0) {\n    daysUntilFriday += 7;\n}\n\nconst friday = new Date(now);\nfriday.setDate(now.getDate() + daysUntilFriday);\n\n// Format as YYYY-MM-DD\nconst year = friday.getFullYear();\nconst month = String(friday.getMonth() + 1).padStart(2, '0');\nconst day = String(friday.getDate()).padStart(2, '0');\nconst expiryDate = `${year}-${month}-${day}`;\n\nmsg.expiryDate = expiryDate;\nmsg.underlying = flow.get(\"underlying\") || \"SPY\";\nmsg.quantity = flow.get(\"quantity\") || 1;\nmsg.wingWidth = flow.get(\"wingWidth\") || 5;\n\nmsg.payload = {\n    action: \"Fetching SPY price for Iron Butterfly\",\n    expiryDate: expiryDate,\n    underlying: msg.underlying\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:`Expiry: ${expiryDate}`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 140,
+        "wires": [
+            [
+                "0adde9ceea4de7a6"
+            ]
+        ]
+    },
+    {
+        "id": "0adde9ceea4de7a6",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Prepare SPY Snapshot Request",
+        "func": "const apiKey = global.get(\"apiKeyP1\");\nconst apiSecret = global.get(\"apiSecretP1\");\n\nmsg.url = `https://data.alpaca.markets/v2/stocks/${msg.underlying}/snapshot`;\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 680,
+        "y": 140,
+        "wires": [
+            [
+                "baa0d4c65e0ba21e"
+            ]
+        ]
+    },
+    {
+        "id": "baa0d4c65e0ba21e",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Get SPY Snapshot",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 530,
+        "y": 220,
+        "wires": [
+            [
+                "200d2c3717d43b1c"
+            ]
+        ]
+    },
+    {
+        "id": "200d2c3717d43b1c",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Parse SPY Price & Calculate Butterfly Strikes",
+        "func": "// ============================================\n// IRON BUTTERFLY STRIKE CALCULATION\n// ============================================\n// Key difference from Iron Condor:\n// - Short Put and Short Call are at the SAME strike (ATM)\n// - Long Put is below, Long Call is above (equidistant)\n//\n// Structure:\n// - Buy OTM Put  (ATM - wingWidth)\n// - Sell ATM Put (ATM strike)\n// - Sell ATM Call (ATM strike) \n// - Buy OTM Call (ATM + wingWidth)\n// ============================================\n\nif (!msg.payload || !msg.payload.latestTrade) {\n    node.error(\"Failed to get SPY snapshot\", msg);\n    node.status({fill:\"red\", shape:\"ring\", text:\"Error getting SPY price\"});\n    return null;\n}\n\nconst spyPrice = msg.payload.latestTrade.p;\nmsg.spyPrice = spyPrice;\n\n// Round to nearest strike (SPY has $1 strikes)\n// This becomes our ATM strike for the butterfly body\nconst atmStrike = Math.round(spyPrice);\n\n// Calculate Iron Butterfly strikes\n// Both short options at ATM, longs at wingWidth distance\nmsg.strikes = {\n    longPut: atmStrike - msg.wingWidth,    // Buy Put (lowest) - protection\n    shortPut: atmStrike,                    // Sell Put (ATM)\n    shortCall: atmStrike,                   // Sell Call (ATM) - same strike!\n    longCall: atmStrike + msg.wingWidth    // Buy Call (highest) - protection\n};\n\nmsg.atmStrike = atmStrike;\n\nmsg.payload = {\n    spyPrice: spyPrice,\n    atmStrike: atmStrike,\n    strikes: msg.strikes,\n    expiryDate: msg.expiryDate,\n    strategy: \"Iron Butterfly\"\n};\n\nnode.status({fill:\"green\", shape:\"dot\", text:`SPY: $${spyPrice.toFixed(2)} | ATM: ${atmStrike}`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 830,
+        "y": 220,
+        "wires": [
+            [
+                "a186dd98d3b277d6"
+            ]
+        ]
+    },
+    {
+        "id": "a186dd98d3b277d6",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Build Option Symbols (OCC Format)",
+        "func": "// Build OCC option symbols\n// Alpaca Format: SPY260109P00662000 (no spaces)\n// Pattern: [A-Z]{1,5}\\d{6}[CP]\\d{8}\n\nfunction buildOptionSymbol(underlying, expiryDate, optionType, strike) {\n    // No padding/spaces - Alpaca wants compact format\n    const dateStr = expiryDate.replace(/-/g, '').substring(2); // YYMMDD\n    const strikeStr = String(Math.round(strike * 1000)).padStart(8, '0');\n    return `${underlying}${dateStr}${optionType}${strikeStr}`;\n}\n\nconst expiry = msg.expiryDate;\nconst strikes = msg.strikes;\n\nmsg.optionSymbols = {\n    longPut: buildOptionSymbol(\"SPY\", expiry, \"P\", strikes.longPut),\n    shortPut: buildOptionSymbol(\"SPY\", expiry, \"P\", strikes.shortPut),\n    shortCall: buildOptionSymbol(\"SPY\", expiry, \"C\", strikes.shortCall),\n    longCall: buildOptionSymbol(\"SPY\", expiry, \"C\", strikes.longCall)\n};\n\n// Also store simplified symbols for display\nmsg.displaySymbols = {\n    longPut: `SPY ${expiry} P${strikes.longPut}`,\n    shortPut: `SPY ${expiry} P${strikes.shortPut}`,\n    shortCall: `SPY ${expiry} C${strikes.shortCall}`,\n    longCall: `SPY ${expiry} C${strikes.longCall}`\n};\n\nmsg.payload = {\n    spyPrice: msg.spyPrice,\n    atmStrike: msg.atmStrike,\n    strikes: strikes,\n    symbols: msg.displaySymbols,\n    occSymbols: msg.optionSymbols,\n    note: \"Short Put and Short Call at same ATM strike\"\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:\"Symbols built\"});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1190,
+        "y": 220,
+        "wires": [
+            [
+                "0efb6869288f73c1"
+            ]
+        ]
+    },
+    {
+        "id": "0efb6869288f73c1",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Prepare Options Snapshot Request",
+        "func": "const apiKey = global.get(\"apiKeyP1\");\nconst apiSecret = global.get(\"apiSecretP1\");\n\n// Build comma-separated list of option symbols for batch request\n// Note: For Iron Butterfly, shortPut and shortCall have same strike\n// but different option types (P vs C)\nconst symbols = Object.values(msg.optionSymbols).join(',');\n\nmsg.url = `https://data.alpaca.markets/v1beta1/options/snapshots?symbols=${encodeURIComponent(symbols)}&feed=indicative`;\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 200,
+        "y": 300,
+        "wires": [
+            [
+                "a0cbefcdb3026186"
+            ]
+        ]
+    },
+    {
+        "id": "a0cbefcdb3026186",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Get Options Snapshots",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 510,
+        "y": 300,
+        "wires": [
+            [
+                "8034d893df0c2a9c"
+            ]
+        ]
+    },
+    {
+        "id": "f43dedcb0b65ecdd",
+        "type": "switch",
+        "z": "b819b518ed5693ae",
+        "name": "Expected Value >= $50?",
+        "property": "expectedValue",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "gte",
+                "v": "50",
+                "vt": "num"
+            },
+            {
+                "t": "lt",
+                "v": "50",
+                "vt": "num"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 1090,
+        "y": 360,
+        "wires": [
+            [
+                "343c3275b8e03e71"
+            ],
+            [
+                "85a3f5c4652c8dc8",
+                "8b84e6236e6a55dd"
+            ]
+        ]
+    },
+    {
+        "id": "85a3f5c4652c8dc8",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Trade Skipped (EV < $500)",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1460,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "81d8078f8f644fc9",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Greeks & Position Debug",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1190,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "343c3275b8e03e71",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Build Iron Butterfly Multi-Leg Order",
+        "func": "// ============================================\n// ALPACA MULTI-LEG OPTIONS ORDER (mleg)\n// IRON BUTTERFLY CONFIGURATION\n// ============================================\n// Key difference from Iron Condor:\n// - LEG 2 and LEG 3 have the SAME strike (ATM)\n// - Short Put and Short Call both at ATM\n// ============================================\n\n/*// Live\nconst apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\nconst quantity = Number(msg.quantity) || Number(flow.get(\"quantity\")) || 1;\n*/\n\n// Paper\nconst apiKey = global.get(\"apiKeyP2\");\nconst apiSecret = global.get(\"apiSecretP2\");\nconst quantity = Number(msg.quantity) || Number(flow.get(\"quantity\")) || 1;\n\n\n// Calculate limit price for the spread\n// Iron Butterfly typically has higher credit than Condor\nconst netCredit = Math.abs(msg.netCredit);\nconst limitPrice = (netCredit * 0.95).toFixed(2); // 95% of mid for better fill\n\n// ============================================\n// IRON BUTTERFLY STRUCTURE (4 LEGS):\n// ============================================\n// LEG 1: Buy OTM Put    (ATM - wing)  - Protection\n// LEG 2: Sell ATM Put   (ATM strike)  - Income\n// LEG 3: Sell ATM Call  (ATM strike)  - Income (SAME STRIKE AS PUT)\n// LEG 4: Buy OTM Call   (ATM + wing)  - Protection\n// ============================================\n\n// Alpaca mleg API expects qty as string in each leg\n// and also qty at the top level for the entire order\nconst multiLegOrder = {\n    order_class: \"mleg\",\n    type: \"market\",\n    time_in_force: \"day\",\n    qty: String(quantity),\n    \n    legs: [\n        {\n            // LEG 1: Long Put (Buy to Open) - Lower Wing\n            symbol: msg.optionSymbols.longPut.trim(),\n            side: \"buy\",\n            ratio_qty: \"1\"\n        },\n        {\n            // LEG 2: Short Put (Sell to Open) - ATM\n            symbol: msg.optionSymbols.shortPut.trim(),\n            side: \"sell\",\n            ratio_qty: \"1\"\n        },\n        {\n            // LEG 3: Short Call (Sell to Open) - ATM (SAME STRIKE!)\n            symbol: msg.optionSymbols.shortCall.trim(),\n            side: \"sell\",\n            ratio_qty: \"1\"\n        },\n        {\n            // LEG 4: Long Call (Buy to Open) - Upper Wing\n            symbol: msg.optionSymbols.longCall.trim(),\n            side: \"buy\",\n            ratio_qty: \"1\"\n        }\n    ]\n};\n\n/*// Set up the HTTP request\nmsg.url = \"https://api.alpaca.markets/v2/orders\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n*/\n\n// Set up the HTTP request\nmsg.url = \"https://paper-api.alpaca.markets/v2/orders\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = multiLegOrder;\n\n// Store order details for logging\nmsg.orderDetails = {\n    type: \"Iron Butterfly (Multi-Leg)\",\n    orderClass: \"mleg\",\n    underlying: \"SPY\",\n    expiry: msg.expiryDate,\n    atmStrike: msg.atmStrike,\n    strikes: msg.strikes,\n    legs: {\n        longPut: msg.optionSymbols.longPut.trim(),\n        shortPut: msg.optionSymbols.shortPut.trim(),\n        shortCall: msg.optionSymbols.shortCall.trim(),\n        longCall: msg.optionSymbols.longCall.trim()\n    },\n    quantity: quantity,\n    limitPrice: limitPrice,\n    expectedCredit: netCredit.toFixed(2),\n    maxProfit: msg.maxProfit,\n    maxLoss: msg.maxLoss,\n    riskAnalysis: msg.riskAnalysis,\n    expectedValue: msg.expectedValue ? msg.expectedValue.toFixed(2) : 'N/A',\n    probMaxLoss: msg.probMaxLoss ? (msg.probMaxLoss * 100).toFixed(1) + '%' : 'N/A',\n    note: \"Short strikes at same ATM price\"\n};\n\nnode.status({fill:\"yellow\", shape:\"ring\", text:`Placing butterfly @ $${limitPrice} credit`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 200,
+        "y": 440,
+        "wires": [
+            [
+                "91aeccd687d8d6db"
+            ]
+        ]
+    },
+    {
+        "id": "91aeccd687d8d6db",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Submit Order to Alpaca",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 470,
+        "y": 440,
+        "wires": [
+            [
+                "b8350bf054e7641c"
+            ]
+        ]
+    },
+    {
+        "id": "b8350bf054e7641c",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Handle Order Response",
+        "func": "if (msg.statusCode === 200 || msg.statusCode === 201) {\n    const order = msg.payload;\n    \n    // Store order ID for monitoring\n    global.set(\"lastIronButterflyOrderId\", order.id);\n    \n    msg.payload = {\n        status: \"SUCCESS\",\n        orderId: order.id,\n        orderStatus: order.status,\n        filledQty: order.filled_qty,\n        orderDetails: msg.orderDetails,\n        message: \"Iron Butterfly order submitted successfully!\"\n    };\n    \n    node.status({fill:\"green\", shape:\"dot\", text:`Order: ${order.status}`});\n} else {\n    msg.payload = {\n        status: \"ERROR\",\n        statusCode: msg.statusCode,\n        error: msg.payload,\n        orderDetails: msg.orderDetails,\n        message: \"Failed to submit Iron Butterfly order\"\n    };\n    \n    node.status({fill:\"red\", shape:\"ring\", text:\"Order failed\"});\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 710,
+        "y": 440,
+        "wires": [
+            [
+                "ab7870a977289b9c",
+                "c1156bac62a7160b"
+            ]
+        ]
+    },
+    {
+        "id": "ab7870a977289b9c",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Order Result",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 930,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "c1156bac62a7160b",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Log Trade to Context",
+        "func": "// Log trade history\nlet tradeHistory = global.get(\"ironButterflyHistory\") || [];\n\nconst trade = {\n    timestamp: new Date().toISOString(),\n    strategy: \"Iron Butterfly\",\n    status: msg.payload.status,\n    orderId: msg.payload.orderId || null,\n    details: msg.orderDetails,\n    response: msg.payload\n};\n\ntradeHistory.push(trade);\n\n// Keep last 50 trades\nif (tradeHistory.length > 50) {\n    tradeHistory = tradeHistory.slice(-50);\n}\n\nglobal.set(\"ironButterflyHistory\", tradeHistory);\n\nmsg.payload.tradeLogged = true;\nmsg.payload.totalTrades = tradeHistory.length;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 940,
+        "y": 480,
+        "wires": [
+            [
+                "0e6638bc565ab0ec"
+            ]
+        ]
+    },
+    {
+        "id": "0e6638bc565ab0ec",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Trade Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1140,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "8b23ee0e1c40bee9",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Check Position Status",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "check",
+        "payloadType": "str",
+        "x": 160,
+        "y": 560,
+        "wires": [
+            [
+                "4ac531d2903815d8"
+            ]
+        ]
+    },
+    {
+        "id": "4ac531d2903815d8",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Prepare Positions Request",
+        "func": "const apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\n\nmsg.url = \"https://api.alpaca.markets/v2/positions\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 560,
+        "wires": [
+            [
+                "cac17d94b2e5431e"
+            ]
+        ]
+    },
+    {
+        "id": "cac17d94b2e5431e",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Get Positions",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 620,
+        "y": 560,
+        "wires": [
+            [
+                "716496207b30e21b",
+                "dcab4dd07a296e8d"
+            ]
+        ]
+    },
+    {
+        "id": "716496207b30e21b",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Parse Options Positions",
+        "func": "const positions = msg.payload;\n\nif (!Array.isArray(positions)) {\n    msg.payload = {\n        error: \"Failed to get positions\",\n        response: positions\n    };\n    return msg;\n}\n\n// Filter for SPY options\nconst spyOptions = positions.filter(p => \n    p.symbol && p.symbol.startsWith('SPY') && p.asset_class === 'option'\n);\n\nlet totalPnL = 0;\nlet positionSummary = [];\n\nspyOptions.forEach(pos => {\n    const pnl = parseFloat(pos.unrealized_pl || 0);\n    totalPnL += pnl;\n    \n    positionSummary.push({\n        symbol: pos.symbol,\n        qty: pos.qty,\n        side: pos.side,\n        avgEntry: pos.avg_entry_price,\n        currentPrice: pos.current_price,\n        marketValue: pos.market_value,\n        unrealizedPnL: pos.unrealized_pl,\n        unrealizedPnLPct: pos.unrealized_plpc\n    });\n});\n\nmsg.payload = {\n    strategy: \"Iron Butterfly\",\n    optionPositions: positionSummary,\n    totalPositions: spyOptions.length,\n    totalUnrealizedPnL: totalPnL.toFixed(2),\n    timestamp: new Date().toISOString()\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:`${spyOptions.length} positions, PnL: $${totalPnL.toFixed(2)}`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 830,
+        "y": 560,
+        "wires": [
+            [
+                "feb71b5919c9500b"
+            ]
+        ]
+    },
+    {
+        "id": "feb71b5919c9500b",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Positions Debug",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1040,
+        "y": 560,
+        "wires": []
+    },
+    {
+        "id": "db36fd13dd393294",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Check Last Order",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 640,
+        "wires": [
+            [
+                "b8d499da4438ece7"
+            ]
+        ]
+    },
+    {
+        "id": "b8d499da4438ece7",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Get Order Status",
+        "func": "const apiKey = global.get(\"apiKeyLive\")\nconst apiSecret = global.get(\"apiSecretLive\")\n\n//const apiKey = global.get(\"apiKeyP2\");\n//const apiSecret = global.get(\"apiSecretP2\");\nconst orderId = global.get(\"lastIronButterflyOrderId\");\n\nif (!orderId) {\n    msg.payload = { error: \"No Iron Butterfly order found\" };\n    return msg;\n}\n\n//msg.url = `https://paper-api.alpaca.markets/v2/orders/${orderId}`;\nmsg.url = `https://api.alpaca.markets/v2/orders/${orderId}`;\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 640,
+        "wires": [
+            [
+                "652d315f263842f7"
+            ]
+        ]
+    },
+    {
+        "id": "652d315f263842f7",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Get Order",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 560,
+        "y": 640,
+        "wires": [
+            [
+                "5b86937293aa780b"
+            ]
+        ]
+    },
+    {
+        "id": "5b86937293aa780b",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Order Status",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 750,
+        "y": 640,
+        "wires": []
+    },
+    {
+        "id": "a726e2bb9a695b1e",
+        "type": "comment",
+        "z": "b819b518ed5693ae",
+        "name": "SPY Iron Butterfly Strategy - Weekly Options (Backtested)",
+        "info": "## Iron Butterfly Strategy (BACKTESTED)\n\nThis flow implements a weekly Iron Butterfly strategy on SPY.\n\n### BACKTEST RESULTS (Jan 2026 Data):\n- **Best Entry Day**: Monday (highest credit $6.24 avg)\n- **Best Entry Time**: 9:38 AM (R:R 1.10:1)\n- **Optimal Window**: 9:38 AM - 11:00 AM\n- **AVOID**: First 5 min after open (worst P&L)\n- **IV Correlation**: Lower IV = Better credits\n\n### Key Difference from Iron Condor:\n- **Iron Condor**: Short strikes are OTM (different strikes)\n- **Iron Butterfly**: Short strikes are ATM (SAME strike)\n\n### Strategy Details:\n- **Entry**: Monday at 9:38 AM EST (optimized from backtest)\n- **Exit**: Thursday at 2:40 PM EST (optimized - max theta, low volatility)\n- **Expiry**: Coming Friday (weekly options)\n- **Structure**: \n  - Buy OTM Put (ATM - wing width) - protection\n  - Sell ATM Put (at the money)\n  - Sell ATM Call (at the money) - SAME STRIKE AS PUT\n  - Buy OTM Call (ATM + wing width) - protection\n\n### Key Parameters:\n- Wing Width: $10 between ATM and long strikes\n- Quantity: 1 contract per leg\n\n### Risk/Reward Characteristics:\n- **Avg Net Credit**: $6.24 (Monday entry)\n- **Max Profit**: ~$624 (if SPY expires at ATM)\n- **Max Loss**: ~$376 (wing width - credit)\n- **Breakevens**: ATM strike ± credit received\n\n### Optimal Entry Findings:\n- 09:38 AM: Best R:R ratio (1.10)\n- 10:46-10:51 AM: Highest credits ($6.15-$6.20)\n- 11:00 AM: Most consistent returns\n\n### Times to AVOID:\n- 09:30-09:35 AM: High volatility, wide spreads\n- Late afternoon: ATM strike can shift unfavorably\n\n### Greeks Behavior:\n- Delta: Near zero when ATM\n- Gamma: Negative (short gamma position)\n- Theta: Positive (benefits from time decay)\n- Vega: Negative (benefits from IV crush)\n\n### APIs Used:\n- Data API: For SPY price and options Greeks\n- Trading API: For order placement",
+        "x": 230,
+        "y": 20,
+        "wires": []
+    },
+    {
+        "id": "d26a2805433f0e6e",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Get Actual Premiums",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 160,
+        "y": 720,
+        "wires": [
+            [
+                "7d07afdaf05c703d"
+            ]
+        ]
+    },
+    {
+        "id": "7d07afdaf05c703d",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Prepare Activities Request",
+        "func": "// ============================================\n// ALPACA ACTIVITIES ENDPOINT\n// ============================================\n// Fetches filled options trades for exact premiums\n// ============================================\n\nconst apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\n\n// Get activities from the last 7 days\nconst now = new Date();\nconst weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);\nconst afterDate = weekAgo.toISOString();\n\nmsg.url = `https://api.alpaca.markets/v2/account/activities?activity_types=FILL&after=${afterDate}&direction=desc&page_size=100`;\n\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:\"Fetching activities...\"});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 720,
+        "wires": [
+            [
+                "e74e254e386c4d8e"
+            ]
+        ]
+    },
+    {
+        "id": "e74e254e386c4d8e",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Get Activities",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 620,
+        "y": 720,
+        "wires": [
+            [
+                "a684d6b34ff0937a"
+            ]
+        ]
+    },
+    {
+        "id": "a684d6b34ff0937a",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Calculate Exact Premiums",
+        "func": "// ============================================\n// CALCULATE EXACT PREMIUMS FROM ACTIVITIES\n// ============================================\n\nconst activities = msg.payload;\n\nif (!Array.isArray(activities)) {\n    node.status({fill:\"red\", shape:\"ring\", text:\"Error fetching activities\"});\n    msg.payload = {\n        error: \"Failed to fetch activities\",\n        response: activities\n    };\n    return msg;\n}\n\n// Filter for SPY options only\nconst optionsFills = activities.filter(a => {\n    if (!a.symbol) return false;\n    const sym = a.symbol.trim();\n    return sym.startsWith('SPY') && (sym.includes('P') || sym.includes('C'));\n});\n\nif (optionsFills.length === 0) {\n    node.status({fill:\"yellow\", shape:\"ring\", text:\"No options fills found\"});\n    msg.payload = {\n        message: \"No SPY options fills found in the last 7 days\",\n        totalActivities: activities.length\n    };\n    return msg;\n}\n\n// Group fills by order ID\nconst orderGroups = {};\n\noptionsFills.forEach(fill => {\n    const orderId = fill.order_id;\n    if (!orderGroups[orderId]) {\n        orderGroups[orderId] = {\n            orderId: orderId,\n            fills: [],\n            timestamp: fill.transaction_time\n        };\n    }\n    orderGroups[orderId].fills.push(fill);\n});\n\n// Calculate premiums for each order\nconst orderSummaries = [];\n\nObject.values(orderGroups).forEach(order => {\n    let totalPremiumReceived = 0;\n    let totalPremiumPaid = 0;\n    const legs = [];\n    \n    // Check if this is a butterfly (4 legs with 2 at same strike)\n    const strikes = new Set();\n    order.fills.forEach(fill => {\n        const symbol = fill.symbol.trim();\n        // Extract strike from OCC symbol (last 8 digits / 1000)\n        const strikeStr = symbol.slice(-8);\n        const strike = parseInt(strikeStr) / 1000;\n        strikes.add(strike);\n    });\n    \n    order.fills.forEach(fill => {\n        const price = parseFloat(fill.price) || 0;\n        const qty = parseFloat(fill.qty) || 0;\n        const side = fill.side;\n        const symbol = fill.symbol.trim();\n        \n        const isCall = symbol.includes('C');\n        const isPut = symbol.includes('P');\n        const optionType = isCall ? 'CALL' : (isPut ? 'PUT' : 'UNKNOWN');\n        \n        const legPremium = price * qty * 100;\n        \n        if (side === 'sell') {\n            totalPremiumReceived += legPremium;\n        } else if (side === 'buy') {\n            totalPremiumPaid += legPremium;\n        }\n        \n        legs.push({\n            symbol: symbol,\n            type: optionType,\n            side: side,\n            qty: qty,\n            fillPrice: price,\n            premium: legPremium.toFixed(2),\n            action: side === 'sell' ? 'RECEIVED' : 'PAID'\n        });\n    });\n    \n    const netCredit = totalPremiumReceived - totalPremiumPaid;\n    \n    // Iron Butterfly has 4 legs with only 3 unique strikes (ATM strike used twice)\n    const isIronButterfly = order.fills.length === 4 && strikes.size === 3;\n    const isIronCondor = order.fills.length === 4 && strikes.size === 4;\n    \n    orderSummaries.push({\n        orderId: order.orderId,\n        timestamp: order.timestamp,\n        legCount: order.fills.length,\n        uniqueStrikes: strikes.size,\n        legs: legs,\n        premiums: {\n            totalReceived: '$' + totalPremiumReceived.toFixed(2),\n            totalPaid: '$' + totalPremiumPaid.toFixed(2),\n            netCredit: '$' + netCredit.toFixed(2),\n            netCreditRaw: netCredit\n        },\n        strategyType: isIronButterfly ? 'Iron Butterfly' : \n                      isIronCondor ? 'Iron Condor' : \n                      'Other'\n    });\n});\n\n// Aggregate totals\nlet grandTotalReceived = 0;\nlet grandTotalPaid = 0;\n\norderSummaries.forEach(order => {\n    grandTotalReceived += parseFloat(order.premiums.totalReceived.replace('$', ''));\n    grandTotalPaid += parseFloat(order.premiums.totalPaid.replace('$', ''));\n});\n\nconst grandNetCredit = grandTotalReceived - grandTotalPaid;\n\nmsg.payload = {\n    summary: {\n        totalOrders: orderSummaries.length,\n        ironButterflyOrders: orderSummaries.filter(o => o.strategyType === 'Iron Butterfly').length,\n        ironCondorOrders: orderSummaries.filter(o => o.strategyType === 'Iron Condor').length,\n        grandTotalPremiumReceived: '$' + grandTotalReceived.toFixed(2),\n        grandTotalPremiumPaid: '$' + grandTotalPaid.toFixed(2),\n        grandNetCredit: '$' + grandNetCredit.toFixed(2)\n    },\n    orders: orderSummaries,\n    rawFills: optionsFills.length\n};\n\nconst status = grandNetCredit >= 0 ? 'green' : 'red';\nnode.status({fill: status, shape:\"dot\", text:`Net: $${grandNetCredit.toFixed(2)} | ${orderSummaries.length} orders`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 840,
+        "y": 720,
+        "wires": [
+            [
+                "523bb804b90dc840"
+            ]
+        ]
+    },
+    {
+        "id": "523bb804b90dc840",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Premium Calculations",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1080,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "47578b548854dc04",
+        "type": "comment",
+        "z": "b819b518ed5693ae",
+        "name": "Premium Tracking via Activities API",
+        "info": "## Premium Tracking\n\nThis section fetches exact fill prices for Iron Butterfly trades.\n\n### Iron Butterfly Detection:\nAn Iron Butterfly order has:\n- 4 legs total\n- Only 3 unique strikes (ATM strike used for both short put and short call)\n\nThis is different from Iron Condor which has 4 unique strikes.\n\n### API Endpoint:\n`GET /v2/account/activities?activity_types=FILL`",
+        "x": 160,
+        "y": 680,
+        "wires": []
+    },
+    {
+        "id": "eb1e12f1019ebbbb",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "store risk_analysis",
+        "func": "// 1. Get the existing array from flow context, or create an empty one if it doesn't exist\nlet riskHistory = flow.get(\"riskAnalysisHistory\") || [];\n\n// 2. Prepare the new entry with a timestamp\nlet newEntry = {\n    data: msg.payload.riskAnalysis,\n    timestamp: new Date().toISOString() // Adds the datetime\n};\n\n// 3. Push the new entry into the array\nriskHistory.push(newEntry);\n\n// 4. Store the updated array back into flow context\nflow.set(\"riskAnalysisHistory\", riskHistory);\n\n// 5. Log the latest entry for debugging\nnode.warn(\"Latest Risk Analysis added: \" + newEntry.timestamp);\n\n// 6. Optional: Attach the history to the message to see it in the debug tab\nmsg.payload.riskAnalysisHistory = riskHistory;\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1190,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8034d893df0c2a9c",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Parse Greeks & Calculate Butterfly Risk",
+        "func": "// ============================================\n// IRON BUTTERFLY RISK ANALYSIS\n// ============================================\n// Key differences from Iron Condor:\n// - Higher max profit (ATM options have highest premium)\n// - Narrower profit zone (centered on ATM strike)\n// - Max profit only if SPY expires exactly at ATM\n// - Max loss = (wing width - net credit) * qty\n// ============================================\n\nconst snapshots = msg.payload.snapshots || msg.payload;\nconst qty = msg.quantity || 1; // <--- ADDED: Get quantity from previous node\n\nif (!snapshots || Object.keys(snapshots).length === 0) {\n    node.warn(\"No options snapshots returned - using estimated prices\");\n    msg.optionsData = {\n        longPut: { price: 0.80, delta: -0.20, gamma: 0.02, theta: -0.03, vega: 0.08, iv: 0.20 },\n        shortPut: { price: 2.50, delta: -0.50, gamma: 0.04, theta: -0.05, vega: 0.12, iv: 0.18 },\n        shortCall: { price: 2.50, delta: 0.50, gamma: 0.04, theta: -0.05, vega: 0.12, iv: 0.18 },\n        longCall: { price: 0.80, delta: 0.20, gamma: 0.02, theta: -0.03, vega: 0.08, iv: 0.20 }\n    };\n} else {\n    msg.optionsData = {};\n\n    function extractData(symbol) {\n        const data = snapshots[symbol.trim()];\n        if (data) {\n            return {\n                price: data.latestQuote ? (data.latestQuote.ap + data.latestQuote.bp) / 2 :\n                    data.latestTrade ? data.latestTrade.p : 2.00,\n                delta: data.greeks ? data.greeks.delta : 0,\n                gamma: data.greeks ? data.greeks.gamma : 0,\n                theta: data.greeks ? data.greeks.theta : 0,\n                vega: data.greeks ? data.greeks.vega : 0,\n                iv: data.impliedVolatility || 0.20\n            };\n        }\n        return { price: 2.00, delta: 0, gamma: 0, theta: 0, vega: 0, iv: 0.20 };\n    }\n\n    msg.optionsData.longPut = extractData(msg.optionSymbols.longPut);\n    msg.optionsData.shortPut = extractData(msg.optionSymbols.shortPut);\n    msg.optionsData.shortCall = extractData(msg.optionSymbols.shortCall);\n    msg.optionsData.longCall = extractData(msg.optionSymbols.longCall);\n}\n\n// ============================================\n// CALCULATE NET CREDIT & MAX PROFIT/LOSS\n// ============================================\nconst creditReceivedPerContract =\n    (msg.optionsData.shortPut.price + msg.optionsData.shortCall.price) -\n    (msg.optionsData.longPut.price + msg.optionsData.longCall.price);\n\nmsg.netCredit = creditReceivedPerContract;\n// These are now multiplied by quantity\nmsg.maxProfit = creditReceivedPerContract * 100 * qty;\nmsg.maxLoss = (msg.wingWidth - creditReceivedPerContract) * 100 * qty;\n\n// ============================================\n// PROBABILITY ANALYSIS FOR BUTTERFLY\n// ============================================\nconst upperBreakeven = msg.atmStrike + creditReceivedPerContract;\nconst lowerBreakeven = msg.atmStrike - creditReceivedPerContract;\n\nconst probBelowLongPut = Math.abs(msg.optionsData.longPut.delta);\nconst probAboveLongCall = Math.abs(msg.optionsData.longCall.delta);\nconst probMaxLoss = probBelowLongPut + probAboveLongCall;\n\nconst probProfit = Math.max(0.1, 1 - probMaxLoss - 0.20);\nconst probPartialProfit = 1 - probProfit - probMaxLoss;\n\n\n// ============================================\n// EXPECTED VALUE (Adjusted for Thursday Exit)\n// ============================================\n// We exit Thursday afternoon, so we rarely capture 100% of the decay.\n// We apply a 'Liquidation Factor' (approx 0.85 - 0.90) \nconst liquidationFactor = 0.88;\n\nconst adjustedMaxProfit = msg.maxProfit * liquidationFactor;\n\n// Probability of max loss (blown out wings) remains the same\nconst expectedMaxLoss = msg.maxLoss * probMaxLoss;\n\n// Expected profit is adjusted because we aren't holding through Friday's volatility\n// 0.3 factor represents the 'pin' difficulty; we keep that for conservatism\nconst expectedMaxProfit = adjustedMaxProfit * probProfit * 0.3;\n\nconst avgPartialProfit = adjustedMaxProfit * 0.4;\nconst expectedPartialProfit = avgPartialProfit * probPartialProfit;\n\n// Net Expected Value reflecting Thursday Exit\nconst expectedValue = expectedMaxProfit + expectedPartialProfit - expectedMaxLoss;\nmsg.expectedValue = expectedValue;\n\n\n// Risk/Reward Ratio (stays the same as it is a ratio)\nconst riskRewardRatio = msg.maxProfit / msg.maxLoss;\n\n// Kelly Criterion\nconst kellyFraction = Math.max(0, (probProfit * riskRewardRatio - (1 - probProfit)) / riskRewardRatio);\n\n// Net Greeks for position (Multiplied by Qty)\nmsg.netGreeks = {\n    delta: (-msg.optionsData.longPut.delta + msg.optionsData.shortPut.delta - msg.optionsData.shortCall.delta + msg.optionsData.longCall.delta) * qty,\n    gamma: (-msg.optionsData.longPut.gamma + msg.optionsData.shortPut.gamma - msg.optionsData.shortCall.gamma + msg.optionsData.longCall.gamma) * qty,\n    theta: (-msg.optionsData.longPut.theta + msg.optionsData.shortPut.theta - msg.optionsData.shortCall.theta + msg.optionsData.longCall.theta) * qty,\n    vega: (-msg.optionsData.longPut.vega + msg.optionsData.shortPut.vega - msg.optionsData.shortCall.vega + msg.optionsData.longCall.vega) * qty\n};\n\n// Store probability and risk analysis\nmsg.riskAnalysis = {\n    strategy: \"Iron Butterfly\",\n    quantity: qty,\n    probabilities: {\n        maxProfitZone: (probProfit * 100).toFixed(1) + '%',\n        partialProfitZone: (probPartialProfit * 100).toFixed(1) + '%',\n        maxLossZone: (probMaxLoss * 100).toFixed(1) + '%',\n        belowLowerWing: (probBelowLongPut * 100).toFixed(1) + '%',\n        aboveUpperWing: (probAboveLongCall * 100).toFixed(1) + '%'\n    },\n    maxProfit: '$' + msg.maxProfit.toFixed(2),\n    maxLoss: '$' + msg.maxLoss.toFixed(2),\n    expectedMaxProfit: '$' + expectedMaxProfit.toFixed(2),\n    expectedPartialProfit: '$' + expectedPartialProfit.toFixed(2),\n    expectedMaxLoss: '$' + expectedMaxLoss.toFixed(2),\n    expectedValue: '$' + expectedValue.toFixed(2),\n    riskRewardRatio: riskRewardRatio.toFixed(2) + ':1',\n    kellyFraction: (kellyFraction * 100).toFixed(1) + '%',\n    breakevens: {\n        lower: lowerBreakeven.toFixed(2),\n        upper: upperBreakeven.toFixed(2),\n        range: '$' + (upperBreakeven - lowerBreakeven).toFixed(2)\n    },\n    atmStrike: msg.atmStrike,\n    profitZoneWidth: (creditReceivedPerContract * 2).toFixed(2)\n};\n\n// Raw values for order/switch nodes\nmsg.probMaxLoss = probMaxLoss;\nmsg.expectedMaxLoss = expectedMaxLoss;\nmsg.expectedValue = expectedValue;\n\nmsg.payload = {\n    strategy: \"Iron Butterfly\",\n    quantity: qty,\n    spyPrice: msg.spyPrice,\n    atmStrike: msg.atmStrike,\n    strikes: msg.strikes,\n    netCreditPerContract: '$' + creditReceivedPerContract.toFixed(2),\n    riskAnalysis: msg.riskAnalysis,\n    netGreeks: msg.netGreeks,\n    optionsData: msg.optionsData\n};\n\nconst evSign = expectedValue >= 0 ? '+' : '';\nnode.status({ fill: expectedValue >= 0 ? 'green' : 'yellow', shape: 'dot', text: `EV: ${evSign}$${expectedValue.toFixed(2)} | Qty: ${qty}` });\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 800,
+        "y": 300,
+        "wires": [
+            [
+                "eb1e12f1019ebbbb",
+                "81d8078f8f644fc9",
+                "f43dedcb0b65ecdd"
+            ]
+        ]
+    },
+    {
+        "id": "8b84e6236e6a55dd",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "no trade",
+        "func": "node.warn(\"no trade executed\")\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1400,
+        "y": 400,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5d39237f2cdb63f2",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Submit Close Order",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 260,
+        "y": 1120,
+        "wires": [
+            [
+                "d5cbaf0f2313acb8"
+            ]
+        ]
+    },
+    {
+        "id": "d5cbaf0f2313acb8",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Handle Close Response & Calculate P&L",
+        "func": "// ============================================\n// HANDLE CLOSE RESPONSE - MULTI-BUTTERFLY SUPPORT\n// Processes each butterfly close sequentially\n// ============================================\n\nconst entryMetrics = msg.entryMetrics;\nconst now = new Date();\n\n// Initialize close results array if needed\nif (!msg.closeResults) msg.closeResults = [];\n\n// Record this order's result\nconst currentOrder = msg.closeOrderDetails || {};\nconst orderResult = {\n    orderNumber: currentOrder.orderNumber || 1,\n    expiry: currentOrder.expiry,\n    success: (msg.statusCode === 200 || msg.statusCode === 201),\n    orderId: msg.payload?.id || null,\n    status: msg.payload?.status || 'unknown',\n    legs: currentOrder.legs?.length || 0,\n    error: msg.statusCode >= 400 ? msg.payload : null\n};\nmsg.closeResults.push(orderResult);\n\nif (msg.statusCode === 200 || msg.statusCode === 201) {\n    const order = msg.payload;\n    global.set(\"lastButterflyCloseOrderId\", order.id);\n    node.warn(`Butterfly ${currentOrder.orderNumber}/${msg.totalButterfliesToClose} closed successfully: ${order.id}`);\n} else {\n    node.warn(`Butterfly ${currentOrder.orderNumber}/${msg.totalButterfliesToClose} FAILED (${msg.statusCode}): ${JSON.stringify(msg.payload)}`);\n    // Log the order that was sent for debugging\n    node.warn(`Failed order details: ${JSON.stringify(currentOrder)}`);\n}\n\n// ============================================\n// CHECK IF MORE BUTTERFLIES TO CLOSE\n// ============================================\n\nmsg.currentOrderIndex = (msg.currentOrderIndex || 0) + 1;\n\nif (msg.closeOrders && msg.currentOrderIndex < msg.closeOrders.length) {\n    // More butterflies to close - send to output 2 (loop back)\n    const nextOrder = msg.closeOrders[msg.currentOrderIndex];\n    \n    const apiKey = global.get(\"apiKeyLive\");\n    const apiSecret = global.get(\"apiSecretLive\");\n    \n    msg.url = \"https://api.alpaca.markets/v2/orders\";\n    msg.headers = {\n        \"APCA-API-KEY-ID\": apiKey,\n        \"APCA-API-SECRET-KEY\": apiSecret,\n        \"Content-Type\": \"application/json\"\n    };\n    msg.payload = nextOrder.order;\n    \n    msg.closeOrderDetails = {\n        type: \"Iron Butterfly Close (Multi-Leg)\",\n        expiry: nextOrder.expiry,\n        qty: nextOrder.qty,\n        legs: nextOrder.order.legs,\n        orderNumber: msg.currentOrderIndex + 1,\n        totalOrders: msg.closeOrders.length,\n        timestamp: new Date().toISOString()\n    };\n    \n    node.status({fill:\"yellow\", shape:\"ring\", text:`Closing butterfly ${msg.currentOrderIndex + 1}/${msg.closeOrders.length} (qty=${nextOrder.qty})...`});\n    \n    // Return to output 2 to loop back to HTTP request\n    return [null, msg];\n}\n\n// ============================================\n// ALL BUTTERFLIES CLOSED - CALCULATE TOTAL P&L\n// ============================================\n\nconst successfulCloses = msg.closeResults.filter(r => r.success).length;\nconst failedCloses = msg.closeResults.filter(r => !r.success).length;\n\nif (successfulCloses === 0) {\n    // All closes failed\n    msg.payload = {\n        status: \"ERROR\",\n        message: `All ${failedCloses} butterfly close orders failed`,\n        closeResults: msg.closeResults\n    };\n    node.status({fill:\"red\", shape:\"ring\", text:`All ${failedCloses} closes failed`});\n    return [msg, null];\n}\n\n// ============================================\n// P&L CALCULATION (for all closed positions)\n// ============================================\n\nconst netCreditReceived = entryMetrics?.netCreditReceived || 0;\nconst unrealizedPnL = entryMetrics?.totalUnrealizedPnL || 0;\nconst maxRisk = entryMetrics?.maxRisk || 1000;\n\nconst realizedGainLoss = unrealizedPnL;\nconst returnOnCapital = maxRisk > 0 ? (realizedGainLoss / maxRisk) * 100 : 0;\nconst returnOnCredit = netCreditReceived !== 0 ? \n    (realizedGainLoss / Math.abs(netCreditReceived)) * 100 : 0;\n\n// Trade duration\nconst tradeHistory = global.get(\"ironButterflyHistory\") || [];\nlet entryDate = null;\nif (tradeHistory.length > 0) {\n    const lastEntry = tradeHistory[tradeHistory.length - 1];\n    if (lastEntry?.timestamp) entryDate = new Date(lastEntry.timestamp);\n}\n\nconst tradeDurationDays = entryDate ? \n    Math.round((now - entryDate) / (1000 * 60 * 60 * 24)) : 'N/A';\nconst annualizedReturn = tradeDurationDays !== 'N/A' && tradeDurationDays > 0 ?\n    (returnOnCapital / tradeDurationDays) * 252 : 0;\n\n// ============================================\n// BUILD RESULTS SUMMARY\n// ============================================\n\nconst pnlSummary = {\n    closeTimestamp: now.toISOString(),\n    tradeDurationDays: tradeDurationDays,\n    butterfliesClosed: successfulCloses,\n    butterfliesFailed: failedCloses,\n    closeOrderIds: msg.closeResults.filter(r => r.success).map(r => r.orderId),\n    \n    // Entry Metrics\n    netCreditReceived: '$' + (netCreditReceived || 0).toFixed(2),\n    longCostPaid: '$' + (entryMetrics?.longCost || 0).toFixed(2),\n    shortCreditReceived: '$' + (entryMetrics?.shortCredit || 0).toFixed(2),\n    \n    // Risk Metrics\n    maxRisk: '$' + maxRisk.toFixed(2),\n    wingWidth: entryMetrics?.wingWidth,\n    \n    // P&L Results\n    gainLoss: (realizedGainLoss >= 0 ? '+$' : '-$') + Math.abs(realizedGainLoss).toFixed(2),\n    gainLossRaw: realizedGainLoss,\n    isProfit: realizedGainLoss >= 0,\n    \n    // Return Metrics\n    returnOnCapital: returnOnCapital.toFixed(2) + '%',\n    returnOnCapitalRaw: returnOnCapital,\n    returnOnCredit: returnOnCredit.toFixed(2) + '%',\n    annualizedReturn: annualizedReturn.toFixed(2) + '%',\n    \n    positionsClosed: msg.positionDetails?.length || 0\n};\n\n// Store to global context\nlet liquidationHistory = global.get(\"butterflyLiquidationHistory\") || [];\nliquidationHistory.push(pnlSummary);\nif (liquidationHistory.length > 50) liquidationHistory = liquidationHistory.slice(-50);\nglobal.set(\"butterflyLiquidationHistory\", liquidationHistory);\n\n// Reset trade counter\nflow.set(\"tradeCounter\", 0);\n\nmsg.payload = {\n    status: \"SUCCESS\",\n    message: `Iron Butterfly liquidated! ${successfulCloses} closed, ${failedCloses} failed`,\n    pnlSummary: pnlSummary,\n    closeResults: msg.closeResults\n};\n\nconst pnlStatus = realizedGainLoss >= 0 ? 'green' : 'red';\nconst pnlSign = realizedGainLoss >= 0 ? '+' : '';\nnode.status({fill: pnlStatus, shape:\"dot\", text:`${successfulCloses} closed | P&L: ${pnlSign}$${realizedGainLoss.toFixed(2)}`});\n\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 570,
+        "y": 1120,
+        "wires": [
+            [
+                "2fa36c81b6633a75",
+                "a30bf566d1b1dd9e"
+            ],
+            [
+                "5d39237f2cdb63f2"
+            ]
+        ]
+    },
+    {
+        "id": "2fa36c81b6633a75",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Liquidation P&L Result",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 910,
+        "y": 1120,
+        "wires": []
+    },
+    {
+        "id": "a30bf566d1b1dd9e",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Log Liquidation to History",
+        "func": "// ============================================\n// LOG LIQUIDATION TO TRADE HISTORY\n// ============================================\n\nif (msg.payload.status !== \"SUCCESS\") {\n    return msg;\n}\n\nconst pnlSummary = msg.payload.pnlSummary;\n\n// Update the main trade history with close info\nlet tradeHistory = global.get(\"ironButterflyHistory\") || [];\n\nconst liquidationRecord = {\n    timestamp: new Date().toISOString(),\n    type: \"LIQUIDATION\",\n    strategy: \"Iron Butterfly\",\n    closeOrderId: pnlSummary.closeOrderId,\n    gainLoss: pnlSummary.gainLoss,\n    gainLossRaw: pnlSummary.gainLossRaw,\n    returnOnCapital: pnlSummary.returnOnCapital,\n    returnOnCapitalRaw: pnlSummary.returnOnCapitalRaw,\n    tradeDurationDays: pnlSummary.tradeDurationDays,\n    netCreditReceived: pnlSummary.netCreditReceived,\n    maxRisk: pnlSummary.maxRisk,\n    positionsClosed: pnlSummary.positionsClosed\n};\n\ntradeHistory.push(liquidationRecord);\n\nif (tradeHistory.length > 100) {\n    tradeHistory = tradeHistory.slice(-100);\n}\n\nglobal.set(\"ironButterflyHistory\", tradeHistory);\n\n// Calculate cumulative stats\nlet cumulativeGainLoss = 0;\nlet totalTrades = 0;\nlet winningTrades = 0;\n\ntradeHistory.forEach(trade => {\n    if (trade.type === \"LIQUIDATION\" && trade.gainLossRaw !== undefined) {\n        cumulativeGainLoss += trade.gainLossRaw;\n        totalTrades++;\n        if (trade.gainLossRaw > 0) winningTrades++;\n    }\n});\n\nconst winRate = totalTrades > 0 ? (winningTrades / totalTrades) * 100 : 0;\n\nmsg.payload.cumulativeStats = {\n    cumulativeGainLoss: (cumulativeGainLoss >= 0 ? '+$' : '-$') + Math.abs(cumulativeGainLoss).toFixed(2),\n    totalLiquidations: totalTrades,\n    winningTrades: winningTrades,\n    losingTrades: totalTrades - winningTrades,\n    winRate: winRate.toFixed(1) + '%'\n};\n\nmsg.payload.logged = true;\n\nnode.status({fill:\"blue\", shape:\"dot\", text:`Cumulative: ${msg.payload.cumulativeStats.cumulativeGainLoss} | Win: ${winRate.toFixed(0)}%`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 1220,
+        "wires": [
+            [
+                "6ccf4164963ba67d",
+                "53aca8a8760834a9"
+            ]
+        ]
+    },
+    {
+        "id": "6ccf4164963ba67d",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Cumulative Stats",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.cumulativeStats",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 620,
+        "y": 1220,
+        "wires": []
+    },
+    {
+        "id": "53aca8a8760834a9",
+        "type": "delay",
+        "z": "b819b518ed5693ae",
+        "name": "Wait 3s for Orders to Settle",
+        "pauseType": "delay",
+        "timeout": "3",
+        "timeoutUnits": "seconds",
+        "rate": "1",
+        "nbRateUnits": "1",
+        "rateUnits": "second",
+        "randomFirst": "1",
+        "randomLast": "5",
+        "randomUnits": "seconds",
+        "drop": false,
+        "allowrate": false,
+        "outputs": 1,
+        "x": 200,
+        "y": 1300,
+        "wires": [
+            [
+                "2e67015e30dfb0c7"
+            ]
+        ]
+    },
+    {
+        "id": "2e67015e30dfb0c7",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Prepare Confirmation Request",
+        "func": "// ============================================\n// PREPARE REQUEST TO VERIFY POSITIONS CLOSED\n// ============================================\n\nconst apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\n\n// Store the original liquidation results\nmsg.liquidationResults = msg.payload;\n\nmsg.url = \"https://api.alpaca.markets/v2/positions\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:\"Verifying positions closed...\"});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 490,
+        "y": 1300,
+        "wires": [
+            [
+                "8dd90d446e02d36d"
+            ]
+        ]
+    },
+    {
+        "id": "8dd90d446e02d36d",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Get Positions (Confirm)",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 230,
+        "y": 1380,
+        "wires": [
+            [
+                "5f20bb530d3a9bb1"
+            ]
+        ]
+    },
+    {
+        "id": "5f20bb530d3a9bb1",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Verify All Positions Closed",
+        "func": "// ============================================\n// VERIFY ALL SPY OPTIONS POSITIONS ARE CLOSED\n// ============================================\n\nconst positions = msg.payload;\nconst liquidationResults = msg.liquidationResults || {};\n\nif (!Array.isArray(positions)) {\n    msg.payload = {\n        status: \"ERROR\",\n        message: \"Failed to fetch positions for confirmation\",\n        error: positions\n    };\n    node.status({fill:\"red\", shape:\"ring\", text:\"Confirmation failed\"});\n    return msg;\n}\n\n// Check for any remaining SPY options\nconst remainingSpyOptions = positions.filter(p => {\n    if (!p.symbol) return false;\n    const sym = p.symbol.trim();\n    return sym.startsWith('SPY') && p.asset_class === 'us_option';\n});\n\nconst allClosed = remainingSpyOptions.length === 0;\n\nif (allClosed) {\n    msg.payload = {\n        status: \"CONFIRMED\",\n        message: \"✅ All SPY options positions successfully closed!\",\n        remainingSpyOptions: 0,\n        totalPositionsRemaining: positions.length,\n        liquidationSummary: liquidationResults.pnlSummary || {},\n        cumulativeStats: liquidationResults.cumulativeStats || {},\n        timestamp: new Date().toISOString()\n    };\n    \n    node.status({fill:\"green\", shape:\"dot\", text:\"✓ All positions closed\"});\n    \n    // Store confirmation in global context\n    global.set(\"lastLiquidationConfirmed\", true);\n    global.set(\"lastLiquidationTimestamp\", new Date().toISOString());\n    \n} else {\n    // Some positions still remain - may need manual intervention\n    const remainingDetails = remainingSpyOptions.map(p => ({\n        symbol: p.symbol,\n        qty: p.qty,\n        side: p.side,\n        marketValue: p.market_value,\n        unrealizedPnL: p.unrealized_pl\n    }));\n    \n    msg.payload = {\n        status: \"WARNING\",\n        message: `⚠️ ${remainingSpyOptions.length} SPY options still open!`,\n        remainingSpyOptions: remainingSpyOptions.length,\n        remainingPositions: remainingDetails,\n        totalPositionsRemaining: positions.length,\n        liquidationSummary: liquidationResults.pnlSummary || {},\n        action: \"Manual review required - some positions may not have closed\",\n        timestamp: new Date().toISOString()\n    };\n    \n    node.status({fill:\"yellow\", shape:\"ring\", text:`⚠ ${remainingSpyOptions.length} positions remain`});\n    \n    // Store warning in global context\n    global.set(\"lastLiquidationConfirmed\", false);\n    global.set(\"lastLiquidationWarning\", remainingDetails);\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 490,
+        "y": 1380,
+        "wires": [
+            [
+                "f3e4475ecc597c4a"
+            ]
+        ]
+    },
+    {
+        "id": "f3e4475ecc597c4a",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Liquidation Confirmation",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 750,
+        "y": 1380,
+        "wires": []
+    },
+    {
+        "id": "54f6c9d37265e827",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Thursday 2:40 PM EST (Optimized)",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "40 14 * * 4",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "liquidate_butterfly",
+        "payload": "",
+        "payloadType": "date",
+        "x": 270,
+        "y": 820,
+        "wires": [
+            [
+                "13a31f2641fc9479"
+            ]
+        ]
+    },
+    {
+        "id": "06c237fce20f5741",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Manual Liquidation Trigger",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "liquidate_butterfly_manual",
+        "payload": "",
+        "payloadType": "date",
+        "x": 270,
+        "y": 880,
+        "wires": [
+            [
+                "13a31f2641fc9479"
+            ]
+        ]
+    },
+    {
+        "id": "13a31f2641fc9479",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Prepare Positions Request",
+        "func": "// ============================================\n// FETCH ALL OPTIONS POSITIONS FOR LIQUIDATION\n// Using paper trading API keys (P2)\n// ============================================\nconst apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\n\nmsg.url = \"https://api.alpaca.markets/v2/positions\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:\"Fetching positions...\"});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 880,
+        "wires": [
+            [
+                "fafd4319d97b464f"
+            ]
+        ]
+    },
+    {
+        "id": "fafd4319d97b464f",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Get All Positions",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 800,
+        "y": 880,
+        "wires": [
+            [
+                "2cc46569fb5c3e96",
+                "e83a84ef64eea264"
+            ]
+        ]
+    },
+    {
+        "id": "e83a84ef64eea264",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Filter SPY Options & Calculate Entry Cost",
+        "func": "// ============================================\n// FILTER FOR SPY OPTIONS POSITIONS\n// Calculate entry cost basis for ROC calculation\n// ============================================\n\nconst positions = msg.payload;\n\nif (!Array.isArray(positions)) {\n    node.status({fill:\"red\", shape:\"ring\", text:\"Error fetching positions\"});\n    msg.payload = { error: \"Failed to fetch positions\", response: positions };\n    return null;\n}\n\n// Filter for SPY options only\nconst spyOptions = positions.filter(p => {\n    if (!p.symbol) return false;\n    const sym = p.symbol.trim();\n    // SPY options have format like SPY250117P00580000\n    return sym.startsWith('SPY') && p.asset_class === 'us_option';\n});\n\nif (spyOptions.length === 0) {\n    node.status({fill:\"yellow\", shape:\"ring\", text:\"No SPY options to liquidate\"});\n    msg.payload = { message: \"No SPY options positions found\", totalPositions: positions.length };\n    return null;\n}\n\n// Calculate position metrics\nlet totalCostBasis = 0;      // What we paid/received to open\nlet totalMarketValue = 0;    // Current market value\nlet totalUnrealizedPnL = 0;  // Current unrealized P&L\nlet longCost = 0;            // Cost of long options (paid)\nlet shortCredit = 0;         // Credit from short options (received)\n\nconst positionDetails = [];\n\nspyOptions.forEach(pos => {\n    const qty = parseFloat(pos.qty) || 0;\n    const avgEntry = parseFloat(pos.avg_entry_price) || 0;\n    const currentPrice = parseFloat(pos.current_price) || 0;\n    const marketValue = parseFloat(pos.market_value) || 0;\n    const unrealizedPnL = parseFloat(pos.unrealized_pl) || 0;\n    const costBasis = parseFloat(pos.cost_basis) || 0;\n    \n    // Determine if long or short position\n    const isLong = qty > 0;\n    const isShort = qty < 0;\n    \n    if (isLong) {\n        // Long options: we paid to open\n        longCost += Math.abs(costBasis);\n    } else if (isShort) {\n        // Short options: we received credit to open\n        shortCredit += Math.abs(costBasis);\n    }\n    \n    totalCostBasis += costBasis;\n    totalMarketValue += marketValue;\n    totalUnrealizedPnL += unrealizedPnL;\n    \n    positionDetails.push({\n        symbol: pos.symbol,\n        qty: qty,\n        side: pos.side,\n        avgEntryPrice: avgEntry,\n        currentPrice: currentPrice,\n        costBasis: costBasis,\n        marketValue: marketValue,\n        unrealizedPnL: unrealizedPnL,\n        isLong: isLong,\n        isShort: isShort\n    });\n});\n\n// For Iron Butterfly:\n// Net Credit Received = Short Credit - Long Cost\n// This is also our max profit potential\nconst netCreditReceived = shortCredit - longCost;\n\n// Max Risk (margin requirement) for Iron Butterfly = Wing Width - Net Credit\n// Wing width is stored in global context\nconst wingWidth = global.get(\"wingWidth\") || 10;\nconst quantity = global.get(\"quantity\") || 1;\nconst maxRisk = (wingWidth * 100 * quantity) - netCreditReceived;\n\nmsg.spyOptions = spyOptions;\nmsg.positionDetails = positionDetails;\nmsg.entryMetrics = {\n    netCreditReceived: netCreditReceived,\n    longCost: longCost,\n    shortCredit: shortCredit,\n    totalCostBasis: totalCostBasis,\n    totalMarketValue: totalMarketValue,\n    totalUnrealizedPnL: totalUnrealizedPnL,\n    maxRisk: maxRisk,\n    wingWidth: wingWidth,\n    quantity: quantity\n};\n\nmsg.payload = {\n    action: \"Preparing to liquidate SPY options\",\n    positionCount: spyOptions.length,\n    entryMetrics: msg.entryMetrics,\n    positions: positionDetails\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:`${spyOptions.length} options to close`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 270,
+        "y": 1000,
+        "wires": [
+            [
+                "fd99d86af057abc1",
+                "717558ba4179941e"
+            ]
+        ]
+    },
+    {
+        "id": "717558ba4179941e",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Positions to Liquidate",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 580,
+        "y": 1040,
+        "wires": []
+    },
+    {
+        "id": "fd99d86af057abc1",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Build Close All Options Order",
+        "func": "// ============================================\n// BUILD MULTI-LEG CLOSING ORDER(S)\n// Close all Iron Butterfly legs at market\n// Handles MULTIPLE butterflies (Alpaca max 4 legs/order)\n// ============================================\n\nconst apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\nconst positions = msg.spyOptions;\n\nif (!positions || positions.length === 0) {\n    node.status({fill:\"yellow\", shape:\"ring\", text:\"No positions to close\"});\n    return null;\n}\n\n// ============================================\n// GROUP POSITIONS BY EXPIRY DATE (each butterfly)\n// ============================================\n// Option symbols contain expiry: SPY260116C00692000 = Jan 16, 2026\n// Format: SPY + YYMMDD + C/P + Strike\n// ============================================\n\nconst positionsByExpiry = {};\nconst qtyByExpiry = {};\n\npositions.forEach(pos => {\n    // Extract expiry from symbol (chars 3-9, e.g., '260116')\n    const symbol = pos.symbol.trim();\n    const expiry = symbol.substring(3, 9); // YYMMDD\n    \n    if (!positionsByExpiry[expiry]) {\n        positionsByExpiry[expiry] = [];\n        qtyByExpiry[expiry] = 0;\n    }\n    \n    const qty = parseFloat(pos.qty) || 0;\n    const absQty = Math.abs(qty);\n    \n    // Track the max quantity for this expiry (all legs should have same qty)\n    if (absQty > qtyByExpiry[expiry]) {\n        qtyByExpiry[expiry] = absQty;\n    }\n    \n    // Reverse side to close\n    let closeSide = qty > 0 ? \"sell\" : \"buy\";\n    \n    // Only include fields that Alpaca expects\n    positionsByExpiry[expiry].push({\n        symbol: symbol,\n        side: closeSide,\n        ratio_qty: \"1\"\n    });\n});\n\nconst expiryDates = Object.keys(positionsByExpiry);\nnode.warn(`Found ${expiryDates.length} butterfly position(s) to close`);\n\n// ============================================\n// BUILD SEPARATE ORDER FOR EACH BUTTERFLY\n// ============================================\n\nconst closeOrders = [];\n\nexpiryDates.forEach(expiry => {\n    const legs = positionsByExpiry[expiry];\n    const orderQty = qtyByExpiry[expiry] || 1;\n    \n    // Log the legs for debugging\n    node.warn(`Expiry ${expiry}: ${legs.length} legs, qty=${orderQty} - ${JSON.stringify(legs)}`);\n    \n    // Alpaca requires 2-4 legs per mleg order\n    if (legs.length >= 2 && legs.length <= 4) {\n        closeOrders.push({\n            expiry: expiry,\n            qty: orderQty,\n            order: {\n                order_class: \"mleg\",\n                type: \"market\",\n                time_in_force: \"day\",\n                qty: String(orderQty),\n                legs: legs\n            }\n        });\n    } else if (legs.length > 4) {\n        // If more than 4 legs for same expiry, split into groups\n        for (let i = 0; i < legs.length; i += 4) {\n            const legGroup = legs.slice(i, Math.min(i + 4, legs.length));\n            if (legGroup.length >= 2) {\n                closeOrders.push({\n                    expiry: expiry,\n                    qty: orderQty,\n                    order: {\n                        order_class: \"mleg\",\n                        type: \"market\",\n                        time_in_force: \"day\",\n                        qty: String(orderQty),\n                        legs: legGroup\n                    }\n                });\n            }\n        }\n    } else {\n        node.warn(`Skipping expiry ${expiry}: only ${legs.length} leg(s), need 2-4`);\n    }\n});\n\nif (closeOrders.length === 0) {\n    node.status({fill:\"red\", shape:\"ring\", text:\"No valid orders to close\"});\n    msg.payload = { error: \"No valid close orders could be built\", positions: positions.length };\n    return null;\n}\n\n// Store all orders to process sequentially\nmsg.closeOrders = closeOrders;\nmsg.currentOrderIndex = 0;\nmsg.closeResults = [];\nmsg.totalButterfliesToClose = closeOrders.length;\n\n// Set up first order\nconst firstOrder = closeOrders[0];\nmsg.url = \"https://api.alpaca.markets/v2/orders\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = firstOrder.order;\n\n// Log the order being sent\nnode.warn(`Sending close order (qty=${firstOrder.qty}): ${JSON.stringify(firstOrder.order)}`);\n\nmsg.closeOrderDetails = {\n    type: \"Iron Butterfly Close (Multi-Leg)\",\n    expiry: firstOrder.expiry,\n    qty: firstOrder.qty,\n    legs: firstOrder.order.legs,\n    orderNumber: 1,\n    totalOrders: closeOrders.length,\n    timestamp: new Date().toISOString()\n};\n\nnode.status({fill:\"yellow\", shape:\"ring\", text:`Closing butterfly 1/${closeOrders.length} (qty=${firstOrder.qty})...`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 600,
+        "y": 1000,
+        "wires": [
+            [
+                "5d39237f2cdb63f2"
+            ]
+        ]
+    },
+    {
+        "id": "2cc46569fb5c3e96",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "debug 1224",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 990,
+        "y": 860,
+        "wires": []
+    },
+    {
+        "id": "d283cfbdd18bb9a9",
+        "type": "comment",
+        "z": "b819b518ed5693ae",
+        "name": "⏱️ Automated Position Monitoring & Exit Management",
+        "info": "# Automated Position Monitoring\n\n## Overview\nMonitors open Iron Butterfly positions every 5 minutes and automatically closes when exit conditions are met.\n\n## Exit Conditions\n| Condition | Threshold | Action |\n|-----------|-----------|--------|\n| Profit Target | P&L ≥ 50% | Close position |\n| Stop Loss | P&L ≤ -80% | Close position |\n| Max Profit | P&L ≥ 90% | Close position |\n\n## How It Works\n1. Every 5 minutes, fetches all positions from Alpaca\n2. Filters for SPY options only\n3. Calculates total P&L and percentage\n4. Checks against exit thresholds\n5. If triggered, generates close orders\n\n## Benefits\n- Protects profits automatically\n- Limits losses without manual intervention\n- Runs alongside scheduled Thursday exit\n- Can be disabled by stopping the repeat inject\n\n## Notes\n- This runs IN ADDITION to Thursday 2:40 PM liquidation\n- Profit/loss targets can be adjusted in Check Exit Conditions node\n- Hold Position debug is disabled by default to reduce noise",
+        "x": 260,
+        "y": 1500,
+        "wires": []
+    },
+    {
+        "id": "0ed71fc483b25888",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Monitor Positions (Every 5 min)",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "300",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "MONITOR",
+        "payload": "",
+        "payloadType": "date",
+        "x": 220,
+        "y": 1560,
+        "wires": [
+            [
+                "9a4a82f89b0e1664"
+            ]
+        ],
+        "info": "# Auto-Monitor Trigger\n\nRuns every 300 seconds (5 minutes) to check position P&L.\n\n## To Disable\nDouble-click and uncheck 'Repeat' or delete the repeat value.\n\n## To Change Frequency\nModify the repeat value (in seconds):\n- 60 = 1 minute\n- 300 = 5 minutes\n- 600 = 10 minutes"
+    },
+    {
+        "id": "9a4a82f89b0e1664",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Prepare Get Positions Request",
+        "func": "// ============================================\n// PREPARE POSITIONS REQUEST FOR MONITORING\n// ============================================\n// Uses the Live Trading API keys to fetch\n// current positions for P&L monitoring.\n// ============================================\n\nconst apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\n\nif (!apiKey || !apiSecret || apiSecret === \"YOUR_LIVE_SECRET_KEY_HERE\") {\n    node.warn(\"Live API keys not configured - skipping monitor\");\n    node.status({fill: \"yellow\", shape: \"ring\", text: \"API keys not set\"});\n    return null;\n}\n\nmsg.url = \"https://api.alpaca.markets/v2/positions\";\nmsg.method = \"GET\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nnode.status({fill: \"blue\", shape: \"dot\", text: \"Fetching positions...\"});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 510,
+        "y": 1560,
+        "wires": [
+            [
+                "f5737dce98fde950"
+            ]
+        ]
+    },
+    {
+        "id": "f5737dce98fde950",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Alpaca Get Positions",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 760,
+        "y": 1560,
+        "wires": [
+            [
+                "b07e370337638684"
+            ]
+        ]
+    },
+    {
+        "id": "b07e370337638684",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Check Exit Conditions",
+        "func": "// ============================================\n// CHECK EXIT CONDITIONS FOR IRON BUTTERFLY\n// ============================================\n// Monitors P&L and triggers exit when:\n// - Profit target hit (≥$2,500)\n// - Stop loss hit (≤-80% loss)\n// - Max profit achieved (≥90%)\n// ============================================\n\nconst positions = msg.payload;\nconst wingWidth = global.get(\"wingWidth\") || 10;\nconst quantity = global.get(\"quantity\") || 1;\n\n// Filter for SPY options positions only\nconst spyOptions = Array.isArray(positions) ? \n    positions.filter(p => p.symbol && p.symbol.startsWith('SPY') && p.asset_class === 'us_option') : [];\n\nif (spyOptions.length === 0) {\n    node.status({fill: \"yellow\", shape: \"ring\", text: \"No SPY options positions\"});\n    return null;\n}\n\n// Calculate total P&L for the spread\nlet totalPnL = 0;\nlet totalMarketValue = 0;\nlet totalCostBasis = 0;\n\nspyOptions.forEach(pos => {\n    totalPnL += parseFloat(pos.unrealized_pl || 0);\n    totalMarketValue += parseFloat(pos.market_value || 0);\n    totalCostBasis += parseFloat(pos.cost_basis || 0);\n});\n\n// Calculate P&L percentage based on max risk\nconst maxRisk = wingWidth * 100 * quantity; // Maximum possible loss\nconst pnlPercent = maxRisk !== 0 ? (totalPnL / maxRisk) * 100 : 0;\n\n// ============================================\n// EXIT CONDITION THRESHOLDS\n// ============================================\n// Adjust these values to change exit behavior:\n//const PROFIT_TARGET_DOLLARS = 2500;   // Exit at $2,500 profit\nconst PROFIT_TARGET_PCT = 100;   // Exit at 40% of max profit (credit received)\nconst STOP_LOSS_PCT = -80;      // Exit at 80% loss\nconst MAX_PROFIT_PCT = 90;      // Exit at 90% of max profit\n// ============================================\n\nconst exitConditions = {\n    profitTargetHit: totalPnL >= PROFIT_TARGET_DOLLARS,\n    stopLossHit: pnlPercent <= STOP_LOSS_PCT,\n    atMaxProfit: pnlPercent >= MAX_PROFIT_PCT\n};\n\nconst shouldExit = exitConditions.profitTargetHit || \n                   exitConditions.stopLossHit || \n                   exitConditions.atMaxProfit;\n\nlet exitReason = \"HOLD\";\nif (exitConditions.atMaxProfit) exitReason = \"MAX_PROFIT_90%\";\nelse if (exitConditions.profitTargetHit) exitReason = \"PROFIT_TARGET_$2500\";\nelse if (exitConditions.stopLossHit) exitReason = \"STOP_LOSS_80%\";\n\nmsg.payload = {\n    strategy: \"Iron Butterfly\",\n    broker: \"ALPACA\",\n    positionCount: spyOptions.length,\n    positions: spyOptions.map(p => ({\n        symbol: p.symbol,\n        qty: p.qty,\n        avgEntry: p.avg_entry_price,\n        currentPrice: p.current_price,\n        unrealizedPnL: p.unrealized_pl\n    })),\n    totalPnL: '$' + totalPnL.toFixed(2),\n    totalPnLRaw: totalPnL,\n    pnlPercent: pnlPercent.toFixed(2) + '%',\n    pnlPercentRaw: pnlPercent,\n    maxRisk: '$' + maxRisk.toFixed(2),\n    exitConditions: exitConditions,\n    thresholds: {\n        profitTarget: '$' + PROFIT_TARGET_DOLLARS,\n        stopLoss: STOP_LOSS_PCT + '%',\n        maxProfit: MAX_PROFIT_PCT + '%'\n    },\n    action: shouldExit ? \"CLOSE_POSITION\" : \"HOLD\",\n    reason: exitReason,\n    timestamp: new Date().toISOString()\n};\n\nmsg.topic = shouldExit ? \"EXIT_SIGNAL\" : \"HOLD\";\nmsg.spyOptions = spyOptions;\n\nconst statusColor = shouldExit ? \"red\" : (pnlPercent >= 0 ? \"green\" : \"yellow\");\nnode.status({fill: statusColor, shape: \"dot\", text: `P&L: ${pnlPercent.toFixed(1)}% | ${exitReason}`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 2,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 1640,
+        "wires": [
+            [
+                "dc3eebccaea5f927"
+            ]
+        ]
+    },
+    {
+        "id": "dc3eebccaea5f927",
+        "type": "switch",
+        "z": "b819b518ed5693ae",
+        "name": "Exit Decision",
+        "property": "topic",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "EXIT_SIGNAL",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "HOLD",
+                "vt": "str"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 590,
+        "y": 1640,
+        "wires": [
+            [
+                "18a86326672e0d60"
+            ],
+            [
+                "811ba2247a4f684c"
+            ]
+        ]
+    },
+    {
+        "id": "18a86326672e0d60",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Close Alpaca Positions (Auto)",
+        "func": "// ============================================\n// AUTO-CLOSE IRON BUTTERFLY POSITIONS\n// ============================================\n// Generates close orders when exit conditions\n// are triggered by the monitoring system.\n// FIXED: Now closes ALL contracts, not just 1\n// ============================================\n\nconst data = msg.payload;\nconst spyOptions = msg.spyOptions;\nconst apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\n\nif (!spyOptions || spyOptions.length === 0) {\n    node.warn(\"No positions to close\");\n    return null;\n}\n\n// Group positions by expiry for multi-leg close\nconst positionsByExpiry = {};\nconst qtyByExpiry = {};\n\nspyOptions.forEach(pos => {\n    const symbol = pos.symbol.trim();\n    const expiry = symbol.substring(3, 9); // YYMMDD\n    \n    if (!positionsByExpiry[expiry]) {\n        positionsByExpiry[expiry] = [];\n        qtyByExpiry[expiry] = 0;\n    }\n    \n    const qty = parseFloat(pos.qty) || 0;\n    const absQty = Math.abs(qty);\n    \n    // Track the max quantity for this expiry\n    if (absQty > qtyByExpiry[expiry]) {\n        qtyByExpiry[expiry] = absQty;\n    }\n    \n    const closeSide = qty > 0 ? \"sell\" : \"buy\";\n    \n    // FIXED: Use ratio_qty: \"1\" for leg ratios\n    positionsByExpiry[expiry].push({\n        symbol: symbol,\n        side: closeSide,\n        ratio_qty: \"1\"\n    });\n});\n\n// Build multi-leg close order\nconst expiryDates = Object.keys(positionsByExpiry);\nconst closeOrders = [];\n\nexpiryDates.forEach(expiry => {\n    const legs = positionsByExpiry[expiry];\n    const orderQty = qtyByExpiry[expiry] || 1;\n    \n    node.warn(`Auto-close expiry ${expiry}: ${legs.length} legs, qty=${orderQty}`);\n    \n    if (legs.length >= 2 && legs.length <= 4) {\n        closeOrders.push({\n            expiry: expiry,\n            qty: orderQty,\n            order: {\n                order_class: \"mleg\",\n                type: \"market\",\n                time_in_force: \"day\",\n                qty: String(orderQty),  // FIXED: Use actual quantity at order level\n                legs: legs\n            }\n        });\n    }\n});\n\nif (closeOrders.length === 0) {\n    node.warn(\"Could not build close orders\");\n    return null;\n}\n\n// Prepare first close order\nconst firstOrder = closeOrders[0];\nmsg.url = \"https://api.alpaca.markets/v2/orders\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = firstOrder.order;\n\n// Log the order being sent\nnode.warn(`Sending auto-close order (qty=${firstOrder.qty}): ${JSON.stringify(firstOrder.order)}`);\n\nmsg.closeDetails = {\n    broker: \"ALPACA\",\n    action: \"AUTO_CLOSE_SPREAD\",\n    reason: data.reason,\n    pnl: data.totalPnL,\n    pnlPercent: data.pnlPercent,\n    qty: firstOrder.qty,\n    closeOrders: closeOrders,\n    timestamp: new Date().toISOString()\n};\n\nnode.warn(`AUTO-CLOSING position - Reason: ${data.reason}, P&L: ${data.totalPnL}, Qty: ${firstOrder.qty}`);\nnode.status({fill: \"red\", shape: \"ring\", text: `Closing: ${data.reason} (qty=${firstOrder.qty})`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 830,
+        "y": 1620,
+        "wires": [
+            [
+                "21db201ef5538bb5"
+            ]
+        ]
+    },
+    {
+        "id": "21db201ef5538bb5",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Submit Auto Close Order",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 1090,
+        "y": 1620,
+        "wires": [
+            [
+                "ce055819c3e96ad2"
+            ]
+        ]
+    },
+    {
+        "id": "ce055819c3e96ad2",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Auto Close Result",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1310,
+        "y": 1620,
+        "wires": []
+    },
+    {
+        "id": "811ba2247a4f684c",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Hold Position",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 810,
+        "y": 1680,
+        "wires": []
+    },
+    {
+        "id": "681eb06a968fe942",
+        "type": "inject",
+        "z": "b819b518ed5693ae",
+        "name": "Check Alpaca Account",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 200,
+        "y": 1740,
+        "wires": [
+            [
+                "1d1a3e28bbadad60"
+            ]
+        ],
+        "info": "# Check Alpaca Account\n\nManually check account status including:\n- Buying power\n- Portfolio value\n- Account status\n- Day trade count"
+    },
+    {
+        "id": "1d1a3e28bbadad60",
+        "type": "function",
+        "z": "b819b518ed5693ae",
+        "name": "Prepare Account Request",
+        "func": "// ============================================\n// CHECK ALPACA ACCOUNT STATUS\n// ============================================\n// Fetches account info to verify:\n// - Buying power available\n// - Account is active\n// - No trading restrictions\n// ============================================\n\nconst apiKey = global.get(\"apiKeyLive\");\nconst apiSecret = global.get(\"apiSecretLive\");\n\nif (!apiKey || !apiSecret || apiSecret === \"YOUR_LIVE_SECRET_KEY_HERE\") {\n    node.warn(\"Live API keys not configured\");\n    msg.payload = { error: \"API keys not configured\" };\n    return msg;\n}\n\nmsg.url = \"https://api.alpaca.markets/v2/account\";\nmsg.method = \"GET\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 1740,
+        "wires": [
+            [
+                "80d271f26180e883"
+            ]
+        ]
+    },
+    {
+        "id": "80d271f26180e883",
+        "type": "http request",
+        "z": "b819b518ed5693ae",
+        "name": "Alpaca Get Account",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 690,
+        "y": 1740,
+        "wires": [
+            [
+                "9481494274c75321"
+            ]
+        ]
+    },
+    {
+        "id": "9481494274c75321",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "Account Info",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 890,
+        "y": 1740,
+        "wires": []
+    },
+    {
+        "id": "dcab4dd07a296e8d",
+        "type": "debug",
+        "z": "b819b518ed5693ae",
+        "name": "debug 1225",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 810,
+        "y": 520,
+        "wires": []
+    }
+]

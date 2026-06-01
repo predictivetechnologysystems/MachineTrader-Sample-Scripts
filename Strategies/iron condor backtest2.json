@@ -1,0 +1,424 @@
+[
+    {
+        "id": "bt_tab_01",
+        "type": "tab",
+        "label": "Iron Condor Backtest 1/2/26 → Today",
+        "disabled": false,
+        "info": "Backtest of the NVDA Iron Condor strategy (from the production flow).\n\nRuns all M–Th trading days from 2026-01-02 through today.\nOpens at 9:40 AM EDT, closes at 2:45 PM EDT.\nExpiry = next Friday from each trading date (computed dynamically).\n\nRequires: dataKey and dataSecret in global context.\n\nMissing option bars are estimated via Black-Scholes-Merton:\n  σ = 0.50  (NVDA IV estimate for weekly options)\n  r = 0.045 (risk-free rate, ~4.5% in 2026)"
+    },
+    {
+        "id": "bt_comment_01",
+        "type": "comment",
+        "z": "bt_tab_01",
+        "name": "NVDA Iron Condor Backtest  —  2026-01-02 through Today",
+        "info": "Generates all M–Th trading dates from 2026-01-02 to today, skipping US market holidays.\nEach day: open 9:40 AM EDT, close 2:45 PM EDT. Expiry = next Friday (computed per date).",
+        "x": 350,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "bt_inject_01",
+        "type": "inject",
+        "z": "bt_tab_01",
+        "name": "▶ Start Backtest (1/2/26 → Today)",
+        "props": [
+            {
+                "p": "payload",
+                "v": "",
+                "vt": "date"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 240,
+        "y": 100,
+        "wires": [
+            [
+                "bt_init_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_init_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Init Backtest Dates",
+        "func": "// US market holidays in the backtest range (2026-01-02 onward)\n// Extend this set if you run the backtest past July 2026\nconst US_HOLIDAYS = new Set([\n    '2026-01-01', // New Year's Day\n    '2026-01-19', // MLK Day\n    '2026-02-16', // Presidents' Day\n    '2026-04-03', // Good Friday\n    '2026-05-25', // Memorial Day\n    '2026-07-03', // Independence Day (observed)\n    '2026-09-07', // Labor Day\n    '2026-11-26', // Thanksgiving\n    '2026-12-25'  // Christmas\n]);\n\nconst startDate = new Date(Date.UTC(2026, 0, 2)); // 2026-01-02\nconst now       = new Date();\nconst endDate   = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));\n\nconst dates  = [];\nconst cursor = new Date(startDate);\n\nwhile (cursor <= endDate) {\n    const dow     = cursor.getUTCDay(); // 0=Sun 1=Mon 2=Tue 3=Wed 4=Thu 5=Fri 6=Sat\n    const dateStr = cursor.toISOString().split('T')[0];\n    // Include Mon–Thu only, skip market holidays\n    if (dow >= 1 && dow <= 4 && !US_HOLIDAYS.has(dateStr)) {\n        dates.push(dateStr);\n    }\n    cursor.setUTCDate(cursor.getUTCDate() + 1);\n}\n\nflow.set('btDates', dates);\nflow.set('btResults', []);\nflow.set('btIdx', 0);\n\nconst label = `${dates.length} dates queued (${dates[0]} → ${dates[dates.length - 1]})`;\nnode.status({ fill: 'blue', shape: 'dot', text: label });\nnode.log('Iron Condor Backtest initialized: ' + label);\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 510,
+        "y": 100,
+        "wires": [
+            [
+                "bt_pop_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_linkin_01",
+        "type": "link in",
+        "z": "bt_tab_01",
+        "name": "↩ Date Loop",
+        "links": [
+            "bt_linkout_01"
+        ],
+        "x": 115,
+        "y": 160,
+        "wires": [
+            [
+                "bt_pop_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_pop_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Pop Next Date",
+        "func": "const dates = flow.get('btDates') || [];\nconst idx = flow.get('btIdx') || 0;\n\nif (idx >= dates.length) {\n    // All dates processed — route to summary\n    node.status({ fill: 'green', shape: 'dot', text: 'All dates complete' });\n    return [null, msg];\n}\n\nconst date = dates[idx];\nflow.set('btIdx', idx + 1);\n\nmsg.backtestDate = date;\nmsg.ticker = 'NVDA';\nmsg.strategy = 'IRON_CONDOR';\n\nnode.status({ fill: 'blue', shape: 'ring', text: `${date} (${idx + 1}/${dates.length})` });\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 160,
+        "wires": [
+            [
+                "bt_build_prevclose_01"
+            ],
+            [
+                "bt_summary_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_build_prevclose_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Build Prior Close (Daily Bar) Request",
+        "func": "// Fetch the most recent NVDA daily bar *before* the backtest date.\n// This gives us the prior close, which is used by the overnight gap filter\n// in bt_build_stock_01 and bt_extract_01.\nconst date       = msg.backtestDate;\nconst dataKey    = global.get('dataKey');\nconst dataSecret = global.get('dataSecret');\n\n// Request 14 calendar days back with limit=7 to ensure enough bars for\n// the realized vol filter (needs ≥3 trading days) and the gap filter.\nconst d = new Date(date + 'T12:00:00Z');\nd.setUTCDate(d.getUTCDate() - 14);\nconst startStr = d.toISOString().split('T')[0];\n\nmsg.url = 'https://data.alpaca.markets/v2/stocks/NVDA/bars'\n    + '?timeframe=1Day'\n    + '&start=' + startStr\n    + '&end='   + date    // exclusive: bars strictly before today\n    + '&limit=7&feed=sip';\nmsg.method  = 'GET';\nmsg.headers = {\n    'accept':              'application/json',\n    'Apca-Api-Key-Id':     dataKey,\n    'Apca-Api-Secret-Key': dataSecret\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 550,
+        "y": 160,
+        "wires": [
+            [
+                "bt_http_prevclose_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_http_prevclose_01",
+        "type": "http request",
+        "z": "bt_tab_01",
+        "name": "Fetch NVDA Prior Close (Daily)",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 850,
+        "y": 160,
+        "wires": [
+            [
+                "bt_build_stock_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_build_stock_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Store Prior Close, Filter Earnings & Build 9:40 AM Request",
+        "func": "const date = msg.backtestDate;\nconst bars = msg.payload && msg.payload.bars;\n\n// ── Earnings proximity filter ────────────────────────────────────────────────\n// Skip if any earnings date falls within [today, expiry] — matches Python logic.\n// IMPORTANT: Verify these dates against NVDA's official earnings calendar.\nconst EARNINGS_DATES = new Set([\n    '2026-02-26', // NVDA Q4 FY2025 earnings (est.)\n    '2026-02-27', // Day after Q4 earnings\n    // '2026-05-28', // NVDA Q1 FY2026 earnings (est.)\n    // '2026-05-29', // Day after Q1 earnings\n]);\n\n// Compute next Friday expiry (needed for proximity window check)\nconst _expD  = new Date(date + 'T12:00:00Z');\nconst _expDow = _expD.getUTCDay(); // 1=Mon … 4=Thu\n_expD.setUTCDate(_expD.getUTCDate() + (5 - _expDow));\nconst _padE = (n) => String(n).padStart(2, '0');\nconst expiryStr = `${_expD.getUTCFullYear()}-${_padE(_expD.getUTCMonth()+1)}-${_padE(_expD.getUTCDate())}`;\n\nlet earningsInWindow = false;\nfor (const ed of EARNINGS_DATES) {\n    if (ed >= date && ed <= expiryStr) { earningsInWindow = true; break; }\n}\nif (earningsInWindow) {\n    const results = flow.get('btResults') || [];\n    results.push({ date, skipped: true, reason: `Earnings in window (expiry ${expiryStr})` });\n    flow.set('btResults', results);\n    node.warn('[' + date + '] Skipped: earnings date in window (expiry ' + expiryStr + ')');\n    return [null, msg]; // output[1] → skip\n}\n\n// Store prior bars for gap filter and realized vol filter (used in bt_extract_01)\nif (bars && bars.length > 0) {\n    const prevClose = bars[bars.length - 1].c;\n    flow.set('btPrevClose', prevClose);\n    flow.set('btPrevBars', bars);   // all bars needed for realized vol calc\n    node.log('[' + date + '] Prior close: $' + prevClose + '  (' + bars.length + ' daily bars)');\n} else {\n    flow.set('btPrevClose', null);\n    flow.set('btPrevBars', []);\n    node.warn('[' + date + '] No prior close bar — gap and vol filters bypassed for this date');\n}\n\n// Build the 9:40 AM 1-min bar request (same as original)\nconst dataKey    = global.get('dataKey');\nconst dataSecret = global.get('dataSecret');\nconst startTime  = date + 'T13:40:00Z';\nconst endTime    = date + 'T13:42:00Z';\n\nmsg.url = 'https://data.alpaca.markets/v2/stocks/NVDA/bars'\n    + '?timeframe=1Min'\n    + '&start=' + startTime\n    + '&end='   + endTime\n    + '&limit=2&feed=sip';\nmsg.method  = 'GET';\nmsg.headers = {\n    'accept':              'application/json',\n    'Apca-Api-Key-Id':     dataKey,\n    'Apca-Api-Secret-Key': dataSecret\n};\nreturn [msg, null]; // output[0] → continue",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 280,
+        "wires": [
+            [
+                "bt_http_stock_01"
+            ],
+            [
+                "bt_linkout_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_http_stock_01",
+        "type": "http request",
+        "z": "bt_tab_01",
+        "name": "Fetch NVDA Bar (9:40 AM)",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 700,
+        "y": 280,
+        "wires": [
+            [
+                "bt_extract_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_extract_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Extract Open Price & Build Option Symbols",
+        "func": "// ── Replicate exact strike logic from production \"Build MLeg Payload\" node ──\nconst date = msg.backtestDate;\nconst bars = msg.payload && msg.payload.bars;\n\nif (!bars || bars.length === 0) {\n    node.warn(`[${date}] No NVDA bar data at 9:40 AM — skipping date`);\n    const results = flow.get('btResults') || [];\n    results.push({ date, skipped: true, reason: 'No NVDA price data at 9:40 AM' });\n    flow.set('btResults', results);\n    // Jump back to loop without processing this date further\n    return [null, msg];\n}\n\n// Use the close of the 9:40 candle as the execution price (same intent as\n// latestTrade.p in the production flow — nearest fill-able price)\nconst S = bars[0].c;\nnode.log(`[${date}] NVDA at 9:40 AM: $${S}`);\nflow.set('btUnderlyingOpen', S);\n\n// ── Overnight gap filter ──────────────────────────────────────────────────────\n// If NVDA gapped more than GAP_THRESHOLD from yesterday's close, the stock is\n// in a high-volatility regime — iron condor short strikes are at elevated risk.\nconst GAP_THRESHOLD = 0.025; // 2.5%  (edit here to adjust sensitivity)\nconst prevClose = flow.get('btPrevClose');\nif (prevClose !== null && prevClose !== undefined) {\n    const gap = Math.abs(S / prevClose - 1);\n    if (gap > GAP_THRESHOLD) {\n        node.warn(`[${date}] Skipped: overnight gap ${(gap * 100).toFixed(1)}% > ${(GAP_THRESHOLD * 100).toFixed(0)}% threshold  (open $${S}, prevClose $${prevClose})`);\n        const results = flow.get('btResults') || [];\n        results.push({ date, skipped: true, reason: `Overnight gap ${(gap * 100).toFixed(1)}%` });\n        flow.set('btResults', results);\n        return [null, msg]; // output[1] → skip\n    }\n    node.log(`[${date}] Gap OK: ${(gap * 100).toFixed(2)}%`);\n}\n\n// ── Realized vol filter (5-day annualized) ────────────────────────────────────\n// Match Python backtest: rvol = sqrt(variance_of_log_returns × 252).\n// Uses the daily bars fetched by bt_build_prevclose_01 (stored in btPrevBars).\nconst RVOL_THRESHOLD = 0.80; // 80% annualized — edit here to adjust sensitivity\nconst prevBars = flow.get('btPrevBars') || [];\nconst closes   = prevBars.map(b => b.c);\nif (closes.length >= 3) {\n    const rets     = closes.slice(1).map((c, i) => Math.log(c / closes[i]));\n    const n        = rets.length;\n    const mean     = rets.reduce((a, b) => a + b, 0) / n;\n    const variance = rets.reduce((a, r) => a + (r - mean) ** 2, 0) / Math.max(n - 1, 1);\n    const rvol     = Math.sqrt(variance * 252);\n    if (rvol > RVOL_THRESHOLD) {\n        node.warn(`[${date}] Skipped: realized vol ${(rvol*100).toFixed(0)}% > ${RVOL_THRESHOLD*100}% threshold`);\n        const results = flow.get('btResults') || [];\n        results.push({ date, skipped: true, reason: `High realized vol ${(rvol*100).toFixed(0)}%` });\n        flow.set('btResults', results);\n        return [null, msg]; // output[1] → skip\n    }\n    node.log(`[${date}] Realized vol: ${(rvol*100).toFixed(0)}% — OK`);\n}\n\n// Strike logic (copied verbatim from production node)\nconst formatOSIStrike = (strike) => String(strike * 1000).padStart(8, '0');\n// Compute next Friday expiry — replicates production flow's setDate(getDate() + (5 - getDay()))\nconst _d   = new Date(date + 'T12:00:00Z');\nconst _dow = _d.getUTCDay(); // 1=Mon 2=Tue 3=Wed 4=Thu\n_d.setUTCDate(_d.getUTCDate() + (5 - _dow));\nconst expYY     = String(_d.getUTCFullYear()).slice(2);\nconst expMM     = String(_d.getUTCMonth() + 1).padStart(2, '0');\nconst expDD     = String(_d.getUTCDate()).padStart(2, '0');\nconst expString  = expYY + expMM + expDD;\nconst expDateStr = `${_d.getUTCFullYear()}-${expMM}-${expDD}`;\nflow.set('btExpiry', expDateStr);\n\nconst pShort = Math.floor(S * 0.95 / 5) * 5;\nconst cShort = Math.ceil(S * 1.05 / 5) * 5;\n\n// Leg order matches production payload legs array:\n//   [0] buy  P(pShort-5)  ← long put wing\n//   [1] sell P(pShort)    ← short put\n//   [2] sell C(cShort)    ← short call\n//   [3] buy  C(cShort+5)  ← long call wing\nconst symbols = [\n    `NVDA${expString}P${formatOSIStrike(pShort - 5)}`,\n    `NVDA${expString}P${formatOSIStrike(pShort)}`,\n    `NVDA${expString}C${formatOSIStrike(cShort)}`,\n    `NVDA${expString}C${formatOSIStrike(cShort + 5)}`\n];\n\nnode.log(`[${date}] Condor legs: ${symbols.join(' | ')}`);\nflow.set('btSymbols', symbols);\nflow.set('btStrikes', { pShort, cShort, S });\n\n// Request open option bars — wider window (9:30–9:55 AM EDT = 13:30–13:55 UTC)\n// limit=5 catches the first available bar if the exact 9:40 candle has no trade\nconst dataKey    = global.get('dataKey');\nconst dataSecret = global.get('dataSecret');\nconst startTime  = date + 'T13:30:00Z';\nconst endTime    = date + 'T13:55:00Z';\n\nmsg.url = 'https://data.alpaca.markets/v1beta1/options/bars'\n    + '?symbols=' + symbols.join(',')\n    + '&timeframe=1Min'\n    + '&start=' + startTime\n    + '&end='   + endTime\n    + '&limit=5';\nmsg.method = 'GET';\nmsg.headers = {\n    'accept': 'application/json',\n    'Apca-Api-Key-Id':     dataKey,\n    'Apca-Api-Secret-Key': dataSecret\n};\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 270,
+        "y": 380,
+        "wires": [
+            [
+                "bt_http_optopen_01"
+            ],
+            [
+                "bt_linkout_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_http_optopen_01",
+        "type": "http request",
+        "z": "bt_tab_01",
+        "name": "Fetch Option Bars (Open 9:40 AM)",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 640,
+        "y": 380,
+        "wires": [
+            [
+                "bt_store_open_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_store_open_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Store Open Prices (BSM fallback) & Fetch NVDA Close Bar",
+        "func": "const date    = msg.backtestDate;\nconst symbols = flow.get('btSymbols') || [];\nconst barsMap = (msg.payload && msg.payload.bars) || {};\n\n// ── Black-Scholes-Merton fallback ─────────────────────────────────────────────\n// Used when Alpaca returns no bar data for a leg.\n//   S = NVDA underlying at execution time   K = strike from OSI symbol\n//   T = years to expiry (now → 2026-05-22 4 PM EDT = 20:00 UTC)\n//   r = 0.045  (risk-free rate, ~4.5% T-bill in May 2026)\n//   σ = 0.50   (NVDA IV estimate for near-term weekly options)\nconst normalCDF = (x) => {\n    const t = 1 / (1 + 0.2316419 * Math.abs(x));\n    const d = 0.3989423 * Math.exp(-x * x / 2);\n    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.7814780 + t * (-1.8212560 + t * 1.3302740))));\n    return x > 0 ? 1 - p : p;\n};\nconst bsm = (S, K, T, r, sigma, type) => {\n    if (T <= 0) return type === 'call' ? Math.max(0, S - K) : Math.max(0, K - S);\n    const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));\n    const d2 = d1 - sigma * Math.sqrt(T);\n    if (type === 'call') return S * normalCDF(d1) - K * Math.exp(-r * T) * normalCDF(d2);\n    return K * Math.exp(-r * T) * normalCDF(-d2) - S * normalCDF(-d1);\n};\n// Parse OSI: e.g. \"NVDA260522C00245000\" → { type, strike, expiry }\nconst parseOSI = (sym) => {\n    const m = sym.match(/^[A-Z]+(\\d{2})(\\d{2})(\\d{2})([CP])(\\d{8})$/);\n    if (!m) return null;\n    return {\n        type:   m[4] === 'C' ? 'call' : 'put',\n        strike: parseInt(m[5]) / 1000,\n        expiry: new Date(Date.UTC(2000 + +m[1], +m[2] - 1, +m[3], 20, 0, 0)) // 4 PM EDT\n    };\n};\nconst BSM_R     = 0.045; // risk-free rate (~4.5% in 2026)\nconst BSM_SIGMA = 0.50;  // NVDA IV estimate for weekly options\n\n// Extract the first available bar in the 9:30–9:55 AM window for each leg\nconst openPrices    = {};\nconst openEstimated = {};\nsymbols.forEach(sym => {\n    const symBars = barsMap[sym];\n    if (symBars && symBars.length > 0) {\n        openPrices[sym]    = symBars[0].c; // earliest bar in window ≈ open execution\n        openEstimated[sym] = false;\n    } else {\n        // No Alpaca bar data — estimate with Black-Scholes\n        const S      = flow.get('btUnderlyingOpen');\n        const parsed = parseOSI(sym);\n        if (parsed && S) {\n            const NOW   = new Date(date + 'T13:40:00Z'); // 9:40 AM EDT\n            const T     = Math.max(0, (parsed.expiry - NOW) / (365 * 24 * 3600 * 1000));\n            const price = bsm(S, parsed.strike, T, BSM_R, BSM_SIGMA, parsed.type);\n            openPrices[sym]    = parseFloat(price.toFixed(4));\n            openEstimated[sym] = true;\n            node.warn(`[${date}] BSM open est. ${sym}: $${openPrices[sym]}  (S=${S}, K=${parsed.strike}, T=${T.toFixed(4)}, σ=${BSM_SIGMA})`);\n        } else {\n            openPrices[sym]    = null;\n            openEstimated[sym] = false;\n            node.warn(`[${date}] No open price for ${sym} and BSM unavailable`);\n        }\n    }\n});\nflow.set('btOpenPrices',    openPrices);\nflow.set('btOpenEstimated', openEstimated);\n\n// Next: fetch NVDA close bar for accurate BSM close-price estimates\nconst dataKey    = global.get('dataKey');\nconst dataSecret = global.get('dataSecret');\nconst startTime  = date + 'T18:43:00Z'; // 2:43 PM EDT\nconst endTime    = date + 'T18:48:00Z'; // 2:48 PM EDT\nmsg.url = 'https://data.alpaca.markets/v2/stocks/NVDA/bars'\n    + '?timeframe=1Min'\n    + '&start=' + startTime\n    + '&end='   + endTime\n    + '&limit=5&feed=sip';\nmsg.method = 'GET';\nmsg.headers = {\n    'accept': 'application/json',\n    'Apca-Api-Key-Id':     dataKey,\n    'Apca-Api-Secret-Key': dataSecret\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1020,
+        "y": 380,
+        "wires": [
+            [
+                "bt_http_nvda_close_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_http_nvda_close_01",
+        "type": "http request",
+        "z": "bt_tab_01",
+        "name": "Fetch NVDA Bar (~2:45 PM)",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 240,
+        "y": 600,
+        "wires": [
+            [
+                "bt_build_optclose_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_build_optclose_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Store NVDA Close Price & Build Option Close Request",
+        "func": "// Store NVDA close price — used by BSM fallback in P&L node\nconst date = msg.backtestDate;\nconst bars = msg.payload && msg.payload.bars;\nlet S_CLOSE = flow.get('btUnderlyingOpen'); // default: reuse open price\n\nif (bars && bars.length > 0) {\n    S_CLOSE = bars[bars.length - 1].c; // last bar in window ≈ 2:45 PM\n    node.log(`[${date}] NVDA at ~2:45 PM: $${S_CLOSE}`);\n} else {\n    node.warn(`[${date}] No NVDA close bar — using open price $${S_CLOSE} for BSM`);\n}\nflow.set('btUnderlyingClose', S_CLOSE);\n\n// Build option close bar request — wider window (2:30–2:55 PM EDT = 18:30–18:55 UTC)\nconst symbols    = flow.get('btSymbols') || [];\nconst dataKey    = global.get('dataKey');\nconst dataSecret = global.get('dataSecret');\nconst startTime  = date + 'T18:30:00Z'; // 2:30 PM EDT\nconst endTime    = date + 'T18:55:00Z'; // 2:55 PM EDT\nmsg.url = 'https://data.alpaca.markets/v1beta1/options/bars'\n    + '?symbols=' + symbols.join(',')\n    + '&timeframe=1Min'\n    + '&start=' + startTime\n    + '&end='   + endTime\n    + '&limit=5';\nmsg.method = 'GET';\nmsg.headers = {\n    'accept': 'application/json',\n    'Apca-Api-Key-Id':     dataKey,\n    'Apca-Api-Secret-Key': dataSecret\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 580,
+        "y": 600,
+        "wires": [
+            [
+                "bt_http_optclose_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_http_optclose_01",
+        "type": "http request",
+        "z": "bt_tab_01",
+        "name": "Fetch Option Bars (Close 2:45 PM)",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 240,
+        "y": 480,
+        "wires": [
+            [
+                "bt_calc_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_calc_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Calculate Daily P&L",
+        "func": "// ── P&L calculation for one Iron Condor day ──\n// Iron Condor is opened as a net credit:\n//   openCredit = sellPut_open + sellCall_open - buyPut_open - buyCall_open\n// Closed at 2:45 PM (buy back shorts, sell back longs):\n//   closeDebit = sellPut_close + sellCall_close - buyPut_close - buyCall_close\n// Net P&L per contract (×100 multiplier):\n//   pnlPerContract = (openCredit - closeDebit) × 100\n\nconst date       = msg.backtestDate;\nconst symbols    = flow.get('btSymbols') || [];\nconst strikes    = flow.get('btStrikes') || {};\nconst openPrices = flow.get('btOpenPrices') || {};\nconst barsMap    = (msg.payload && msg.payload.bars) || {};\n\n// ── Black-Scholes-Merton fallback ─────────────────────────────────────────────\n// Used when Alpaca returns no bar data for a leg.\n//   S = NVDA underlying at execution time   K = strike from OSI symbol\n//   T = years to expiry (now → 2026-05-22 4 PM EDT = 20:00 UTC)\n//   r = 0.045  (risk-free rate, ~4.5% T-bill in May 2026)\n//   σ = 0.50   (NVDA IV estimate for near-term weekly options)\nconst normalCDF = (x) => {\n    const t = 1 / (1 + 0.2316419 * Math.abs(x));\n    const d = 0.3989423 * Math.exp(-x * x / 2);\n    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.7814780 + t * (-1.8212560 + t * 1.3302740))));\n    return x > 0 ? 1 - p : p;\n};\nconst bsm = (S, K, T, r, sigma, type) => {\n    if (T <= 0) return type === 'call' ? Math.max(0, S - K) : Math.max(0, K - S);\n    const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));\n    const d2 = d1 - sigma * Math.sqrt(T);\n    if (type === 'call') return S * normalCDF(d1) - K * Math.exp(-r * T) * normalCDF(d2);\n    return K * Math.exp(-r * T) * normalCDF(-d2) - S * normalCDF(-d1);\n};\n// Parse OSI: e.g. \"NVDA260522C00245000\" → { type, strike, expiry }\nconst parseOSI = (sym) => {\n    const m = sym.match(/^[A-Z]+(\\d{2})(\\d{2})(\\d{2})([CP])(\\d{8})$/);\n    if (!m) return null;\n    return {\n        type:   m[4] === 'C' ? 'call' : 'put',\n        strike: parseInt(m[5]) / 1000,\n        expiry: new Date(Date.UTC(2000 + +m[1], +m[2] - 1, +m[3], 20, 0, 0)) // 4 PM EDT\n    };\n};\nconst BSM_R     = 0.045; // risk-free rate (~4.5% in 2026)\nconst BSM_SIGMA = 0.50;  // NVDA IV estimate for weekly options\n\n// Extract close prices — use the LAST bar in window (closest to 2:45 PM)\nconst closePrices    = {};\nconst closeEstimated = {};\nconst S_CLOSE = flow.get('btUnderlyingClose') || flow.get('btUnderlyingOpen');\n\nsymbols.forEach(sym => {\n    const symBars = barsMap[sym];\n    if (symBars && symBars.length > 0) {\n        closePrices[sym]    = symBars[symBars.length - 1].c; // last bar ≈ close execution\n        closeEstimated[sym] = false;\n    } else {\n        // No Alpaca bar data — estimate with Black-Scholes\n        const parsed = parseOSI(sym);\n        if (parsed && S_CLOSE) {\n            const NOW   = new Date(date + 'T18:45:00Z'); // 2:45 PM EDT\n            const T     = Math.max(0, (parsed.expiry - NOW) / (365 * 24 * 3600 * 1000));\n            const price = bsm(S_CLOSE, parsed.strike, T, BSM_R, BSM_SIGMA, parsed.type);\n            closePrices[sym]    = parseFloat(price.toFixed(4));\n            closeEstimated[sym] = true;\n            node.warn(`[${date}] BSM close est. ${sym}: $${closePrices[sym]}  (S=${S_CLOSE}, K=${parsed.strike}, T=${T.toFixed(4)}, σ=${BSM_SIGMA})`);\n        } else {\n            closePrices[sym]    = null;\n            closeEstimated[sym] = false;\n            node.warn(`[${date}] No close price for ${sym} and BSM unavailable`);\n        }\n    }\n});\n\nconst [buyPutSym, sellPutSym, sellCallSym, buyCallSym] = symbols;\n\nconst p = (sym, map) => (map[sym] !== null && map[sym] !== undefined) ? map[sym] : 0;\n\nconst openCredit = p(sellPutSym,  openPrices)  + p(sellCallSym,  openPrices)\n                 - p(buyPutSym,   openPrices)  - p(buyCallSym,   openPrices);\n\nconst closeDebit = p(sellPutSym,  closePrices) + p(sellCallSym,  closePrices)\n                 - p(buyPutSym,   closePrices) - p(buyCallSym,   closePrices);\n\n// ── Minimum credit filter ────────────────────────────────────────────────────\n// If the iron condor can't generate at least MIN_CREDIT net credit per share\n// ($MIN_CREDIT × 100 = per contract), IV is too low and the reward:risk is poor.\nconst MIN_CREDIT = 0.30; // $0.30/share = $30/contract minimum  (edit here)\nif (openCredit < MIN_CREDIT) {\n    node.warn(`[${date}] Skipped: low credit $${openCredit.toFixed(4)}/share < $${MIN_CREDIT} minimum`);\n    const results = flow.get('btResults') || [];\n    results.push({ date, skipped: true, reason: `Low credit $${openCredit.toFixed(4)}/share` });\n    flow.set('btResults', results);\n    node.status({ fill: 'yellow', shape: 'ring', text: `${date}: low credit (${openCredit.toFixed(4)})` });\n    return msg;\n}\n\nconst pnlPerContract = (openCredit - closeDebit) * 100;\n\nconst openEstimated  = flow.get('btOpenEstimated') || {};\nconst anyBsm = symbols.some(sym => openEstimated[sym] || closeEstimated[sym]);\nconst missingData = symbols.some(sym =>\n    openPrices[sym] === null || closePrices[sym] === null\n);\n\nconst dayResult = {\n    date,\n    ticker:             'NVDA',\n    strategy:           'IRON_CONDOR',\n    expiry:              flow.get('btExpiry') || 'unknown',\n    underlyingAtOpen:    strikes.S,\n    underlyingAtClose:   S_CLOSE,\n    strikes: {\n        buyPut:   strikes.pShort - 5,\n        sellPut:  strikes.pShort,\n        sellCall: strikes.cShort,\n        buyCall:  strikes.cShort + 5\n    },\n    legs: {\n        [buyPutSym]:   { side: 'buy',  openPrice: openPrices[buyPutSym],   openBsm: openEstimated[buyPutSym],   closePrice: closePrices[buyPutSym],   closeBsm: closeEstimated[buyPutSym]   },\n        [sellPutSym]:  { side: 'sell', openPrice: openPrices[sellPutSym],  openBsm: openEstimated[sellPutSym],  closePrice: closePrices[sellPutSym],  closeBsm: closeEstimated[sellPutSym]  },\n        [sellCallSym]: { side: 'sell', openPrice: openPrices[sellCallSym], openBsm: openEstimated[sellCallSym], closePrice: closePrices[sellCallSym], closeBsm: closeEstimated[sellCallSym] },\n        [buyCallSym]:  { side: 'buy',  openPrice: openPrices[buyCallSym],  openBsm: openEstimated[buyCallSym],  closePrice: closePrices[buyCallSym],  closeBsm: closeEstimated[buyCallSym]  }\n    },\n    openCredit:      parseFloat(openCredit.toFixed(4)),\n    closeDebit:      parseFloat(closeDebit.toFixed(4)),\n    pnlPerContract:  parseFloat(pnlPerContract.toFixed(2)),\n    bsmUsed:         anyBsm,\n    missingData\n};\n\nconst results = flow.get('btResults') || [];\nresults.push(dayResult);\nflow.set('btResults', results);\n\nconst tag = missingData ? ' ⚠ null' : anyBsm ? ' (BSM est.)' : '';\nnode.log(`[${date}] P&L: $${pnlPerContract.toFixed(2)} | credit: ${openCredit.toFixed(4)} | debit: ${closeDebit.toFixed(4)}${tag}`);\nnode.status({\n    fill:  pnlPerContract >= 0 ? 'green' : 'red',\n    shape: 'dot',\n    text:  `${date}: $${pnlPerContract.toFixed(2)}${tag}`\n});\n\nmsg.dayResult = dayResult;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 530,
+        "y": 480,
+        "wires": [
+            [
+                "bt_delay_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_delay_01",
+        "type": "delay",
+        "z": "bt_tab_01",
+        "name": "500ms (rate limit)",
+        "pauseType": "delay",
+        "timeout": "500",
+        "timeoutUnits": "milliseconds",
+        "rate": "1",
+        "nbRateUnits": "1",
+        "rateUnits": "second",
+        "randomFirst": "1",
+        "randomLast": "5",
+        "randomUnits": "seconds",
+        "drop": false,
+        "allowrate": false,
+        "outputs": 1,
+        "x": 750,
+        "y": 480,
+        "wires": [
+            [
+                "bt_linkout_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_linkout_01",
+        "type": "link out",
+        "z": "bt_tab_01",
+        "name": "Loop Back →",
+        "mode": "link",
+        "links": [
+            "bt_linkin_01"
+        ],
+        "x": 975,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "bt_summary_01",
+        "type": "function",
+        "z": "bt_tab_01",
+        "name": "Format Backtest Summary",
+        "func": "const results = flow.get('btResults') || [];\n\nconst valid   = results.filter(r => !r.skipped);\nconst skipped = results.filter(r =>  r.skipped);\n\n// Build skip-reason breakdown\nconst skipReasons = {};\nskipped.forEach(r => {\n    const key = r.reason || 'unknown';\n    skipReasons[key] = (skipReasons[key] || 0) + 1;\n});\n\nconst totalPnL   = valid.reduce((sum, r) => sum + r.pnlPerContract, 0);\nconst winDays    = valid.filter(r => r.pnlPerContract > 0).length;\nconst lossDays   = valid.filter(r => r.pnlPerContract <= 0).length;\nconst dataGaps   = valid.filter(r => r.missingData).length;\nconst maxWin     = valid.length ? Math.max(...valid.map(r => r.pnlPerContract)) : null;\nconst maxLoss    = valid.length ? Math.min(...valid.map(r => r.pnlPerContract)) : null;\n\nmsg.payload = {\n    summary: {\n        title:       'NVDA Iron Condor Backtest (1/2/26 → Today)',\n        period:      valid.length > 0 ? `${valid[0].date} to ${valid[valid.length - 1].date}` : 'N/A',\n        expiry:      '2026-05-22',\n        ticker:      'NVDA',\n        strategy:    'IRON_CONDOR',\n        openTime:    '9:40 AM EDT',\n        closeTime:   '2:45 PM EDT',\n        daysTraded:  valid.length,\n        daysSkipped:  skipped.length,\n        skipReasons,\n        daysWithMissingData: dataGaps,\n        daysWithBsmEstimates: valid.filter(r => r.bsmUsed).length,\n        winDays,\n        lossDays,\n        winRate:     valid.length > 0 ? `${((winDays / valid.length) * 100).toFixed(0)}%` : 'N/A',\n        totalPnL:    parseFloat(totalPnL.toFixed(2)),\n        avgDailyPnL: valid.length > 0 ? parseFloat((totalPnL / valid.length).toFixed(2)) : 0,\n        maxWin,\n        maxLoss,\n        dataNote: dataGaps > 0\n            ? `${dataGaps} day(s) have completely missing prices (null). BSM estimates used where possible.`\n            : valid.some(r => r.bsmUsed)\n                ? 'All legs have prices. BSM estimates used for legs with no Alpaca bar data.'\n                : 'All legs have live Alpaca bar data — no estimates needed'\n    },\n    dailyResults: valid,\n    skippedDates: skipped\n};\n\nnode.status({ fill: 'green', shape: 'dot', text: `Done | Total P&L: $${totalPnL.toFixed(2)}` });\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 240,
+        "y": 740,
+        "wires": [
+            [
+                "bt_debug_01"
+            ]
+        ]
+    },
+    {
+        "id": "bt_debug_01",
+        "type": "debug",
+        "z": "bt_tab_01",
+        "name": "Backtest Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 510,
+        "y": 740,
+        "wires": []
+    }
+]

@@ -1,0 +1,90 @@
+[
+    {
+        "id": "fa3e9d1e463563ca",
+        "type": "pts_oauth_browser",
+        "z": "e47147ecc267c921",
+        "callback": "",
+        "redirect": "https://www.udemy.com/course/algorithmic-trading-for-non-programmers-h/learn/lecture/48501099#overview",
+        "name": "Udemy",
+        "x": 540,
+        "y": 880,
+        "wires": []
+    },
+    {
+        "id": "966b5ac48acca244",
+        "type": "inject",
+        "z": "e47147ecc267c921",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 435,
+        "y": 880,
+        "wires": [
+            [
+                "fa3e9d1e463563ca"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "40256ec157316db2",
+        "type": "pts_oauth_browser",
+        "z": "e47147ecc267c921",
+        "callback": "",
+        "redirect": "https://www.youtube.com/channel/UCS0Sj83wlPKbYyM5_ulGmHw",
+        "name": "YouTube Channel",
+        "x": 570,
+        "y": 920,
+        "wires": []
+    },
+    {
+        "id": "566ba0dec4d76f6b",
+        "type": "inject",
+        "z": "e47147ecc267c921",
+        "name": "Click Here",
+        "props": [
+            {
+                "p": "redirect",
+                "v": "https://drive.google.com/file/d/1vAUkXuiP4CGUszLROUvCPBdG5Lx0T0I0/view",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 435,
+        "y": 920,
+        "wires": [
+            [
+                "40256ec157316db2"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "5adbda1ba702580a",
+        "type": "comment",
+        "z": "e47147ecc267c921",
+        "name": "corrected links",
+        "info": "",
+        "x": 480,
+        "y": 820,
+        "wires": []
+    }
+]

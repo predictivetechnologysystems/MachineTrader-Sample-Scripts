@@ -1,0 +1,22 @@
+[
+    {
+        "id": "ff17aab29a027727",
+        "type": "function",
+        "z": "a3180b3e38eb0308",
+        "name": "calculate spread",
+        "func": "//node.warn(msg.payload)\nmsg.timestamp = msg.payload[\"timestamp\"]\nmsg.ask = msg.payload[\"ask_price\"]\nmsg.bid = msg.payload[\"bid_price\"]\nmsg.spread = msg.ask - msg.bid\nmsg.spreadpct = msg.spread / msg.ask\n//node.warn(\"Ask: \" +msg.ask+ \" Bid: \" +msg.bid+ \" Spread: \" +msg.spread+ \" Percent: \" +msg.spreadpct)\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1040,
+        "y": 240,
+        "wires": [
+            [
+                "d11ca93b3b7a061f"
+            ]
+        ]
+    }
+]

@@ -1,0 +1,478 @@
+[
+    {
+        "id": "d2f68fbacc625bad",
+        "type": "tab",
+        "label": "hold overnight",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "09153cb3177ab838",
+        "type": "comment",
+        "z": "d2f68fbacc625bad",
+        "name": "Enter this prompt into Gemini",
+        "info": "give me a \"hold overnight\" strategy in Node Red using the ticker SPY\nrun every trading day between 9:30 am and 4 pm\nbuy 1 share of SPY at 3:55 pm EDT\nliquidate postion at 9:35 AM EDT\nthe api keys are stored as globals apiKeyP1 and apiSecretP1\n ",
+        "x": 200,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "2ac45b7baf607400",
+        "type": "inject",
+        "z": "d2f68fbacc625bad",
+        "name": "9:35 AM Trigger",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 120,
+        "wires": [
+            [
+                "a7a11bad66ea786d"
+            ]
+        ]
+    },
+    {
+        "id": "d6024975ac8d30be",
+        "type": "inject",
+        "z": "d2f68fbacc625bad",
+        "name": "3:55 PM Trigger",
+        "props": [],
+        "repeat": "",
+        "crontab": "55 15 * * 1-5",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 170,
+        "y": 180,
+        "wires": [
+            [
+                "a7a11bad66ea786d"
+            ]
+        ]
+    },
+    {
+        "id": "a7a11bad66ea786d",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "EST Trading Day Filter",
+        "func": "// Force evaluation in New York time context\nconst nyTime = new Date().toLocaleString(\"en-US\", { timeZone: \"America/New_York\" });\nconst estDate = new Date(nyTime);\n\nconst day = estDate.getDay();\nconst hours = estDate.getHours();\nconst minutes = estDate.getMinutes();\n\n// Guard rail: Filter out weekends (0 = Sunday, 6 = Saturday)\nif (day === 0 || day === 6) {\n    node.status({ fill: \"grey\", shape: \"ring\", text: \"Skipping weekend\" });\n    return null;\n}\n\n// Tag the payload with the target action based on hour of day\nif (hours === 9) {\n    msg.action = \"SELL\";\n} else if (hours === 15) {\n    msg.action = \"BUY\";\n} else {\n    // Manual trigger catch\n    msg.action = (hours < 12) ? \"SELL\" : \"BUY\";\n}\n\nnode.status({ fill: \"green\", shape: \"dot\", text: `Valid weekday. Action: ${msg.action}` });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 140,
+        "wires": [
+            [
+                "919dd65bfa4562e5"
+            ]
+        ]
+    },
+    {
+        "id": "919dd65bfa4562e5",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "Build Alpaca Order",
+        "func": "const apiKey = global.get(\"apiKeyP1\");\nconst apiSecret = global.get(\"apiSecretP1\");\n\nmsg.url = \"https://paper-api.alpaca.markets/v2/orders\";\nmsg.method = \"POST\";\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n\nif (msg.action === \"BUY\") {\n    // Afternoon Entry\n    msg.payload = {\n        \"symbol\": \"SPY\",\n        \"qty\": \"1\",\n        \"side\": \"buy\",\n        \"type\": \"market\",\n        \"time_in_force\": \"day\"\n    };\n    node.status({ fill: \"blue\", shape: \"dot\", text: \"Sending SPY Buy Order\" });\n} else if (msg.action === \"SELL\") {\n    // Morning Liquidation\n    msg.payload = {\n        \"symbol\": \"SPY\",\n        \"qty\": \"1\",\n        \"side\": \"sell\",\n        \"type\": \"market\",\n        \"time_in_force\": \"day\"\n    };\n    node.status({ fill: \"orange\", shape: \"dot\", text: \"Sending SPY Liquidation Order\" });\n} else {\n    return null;\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 140,
+        "wires": [
+            [
+                "478028188a9d5d7d"
+            ]
+        ]
+    },
+    {
+        "id": "478028188a9d5d7d",
+        "type": "http request",
+        "z": "d2f68fbacc625bad",
+        "name": "Alpaca API",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 820,
+        "y": 140,
+        "wires": [
+            [
+                "ea2da25d5d604c8c"
+            ]
+        ]
+    },
+    {
+        "id": "ea2da25d5d604c8c",
+        "type": "debug",
+        "z": "d2f68fbacc625bad",
+        "name": "Order Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 970,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "003da1fa66ef5a6a",
+        "type": "comment",
+        "z": "d2f68fbacc625bad",
+        "name": "Enter this Backtest prompt into Gemini",
+        "info": "write a backtest script i  node red that tests this strategy historical prices for SPY since 1/1/26\nplace the buy trade at 3:45 PM\nliquidate at 9:45 AM\nuse Alpaca's data API for prices\n ",
+        "x": 210,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "bt_start_trigger",
+        "type": "inject",
+        "z": "d2f68fbacc625bad",
+        "name": "Trigger Backtest",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 340,
+        "wires": [
+            [
+                "bt_url_builder"
+            ]
+        ]
+    },
+    {
+        "id": "bt_url_builder",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "Set Historical API URL",
+        "func": "msg.method = \"GET\";\n\n// Pulling 15-minute bars since Jan 1, 2026\n// Limit 10000 pulls all consecutive historical bars in a single request block\nmsg.url = \"https://data.alpaca.markets/v2/stocks/bars?symbols=SPY&timeframe=15Min&start=2026-01-01T00:00:00Z&limit=10000\";\n\nconst apiKey = global.get(\"apiKeyP1\");\nconst apiSecret = global.get(\"apiSecretP1\");\n\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 340,
+        "wires": [
+            [
+                "bt_http_node"
+            ]
+        ]
+    },
+    {
+        "id": "bt_http_node",
+        "type": "http request",
+        "z": "d2f68fbacc625bad",
+        "name": "Fetch Alpaca Data",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 590,
+        "y": 340,
+        "wires": [
+            [
+                "bt_processing_engine"
+            ]
+        ]
+    },
+    {
+        "id": "bt_processing_engine",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "Backtest Processing Engine",
+        "func": "if (!msg.payload || !msg.payload.bars || !msg.payload.bars[\"SPY\"]) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"No historical data found\" });\n    return null;\n}\n\nconst bars = msg.payload.bars[\"SPY\"];\nnode.status({ fill: \"blue\", shape: \"dot\", text: `Processing ${bars.length} bars...` });\n\nlet totalTrades = 0;\nlet winningTrades = 0;\nlet totalPnL = 0;\nlet openPosition = null; \nlet tradeHistory = [];\n\nfor (let i = 0; i < bars.length; i++) {\n    const bar = bars[i];\n    \n    // Standardize bar timestamp strings into NY timezone markers\n    const barDateStr = new Date(bar.t).toLocaleString(\"en-US\", { timeZone: \"America/New_York\" });\n    const nyDate = new Date(barDateStr);\n    \n    const hours = nyDate.getHours();\n    const minutes = nyDate.getMinutes();\n    \n    // 1. Buy Execution: 3:45 PM Bar\n    // (This bar starts at 3:45 PM and records the close tracking into 4:00 PM)\n    if (hours === 15 && minutes === 45) {\n        if (!openPosition) {\n            openPosition = {\n                entryPrice: bar.c,\n                entryTime: bar.t\n            };\n        }\n    }\n    \n    // 2. Sell Execution: 9:45 AM Bar\n    // (Liquidates right at the close of the 9:45 AM candle sequence)\n    if (hours === 9 && minutes === 45) {\n        if (openPosition) {\n            const pnl = bar.c - openPosition.entryPrice;\n            totalPnL += pnl;\n            totalTrades++;\n            if (pnl > 0) winningTrades++;\n            \n            tradeHistory.push({\n                entryTime: openPosition.entryTime,\n                exitTime: bar.t,\n                buyPrice: openPosition.entryPrice,\n                sellPrice: bar.c,\n                pnl: parseFloat(pnl.toFixed(2))\n            });\n            \n            openPosition = null; // Flush strategy position tracker state\n        }\n    }\n}\n\n// Generate Final Metrics Payload Summary\nconst winRate = totalTrades > 0 ? (winningTrades / totalTrades) * 100 : 0;\n\nmsg.payload = {\n    summary: {\n        strategy: \"SPY Overnight Hold (3:45 PM Entry to 9:45 AM Exit)\",\n        periodStart: \"2026-01-01\",\n        totalTradesProcessed: totalTrades,\n        winningTrades: winningTrades,\n        losingTrades: totalTrades - winningTrades,\n        winRatePct: parseFloat(winRate.toFixed(2)) + \"%\",\n        cumulativeNetPnL: \"$\" + parseFloat(totalPnL.toFixed(2)) + \" per share\"\n    },\n    trades: tradeHistory\n};\n\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Backtest Complete!\" });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 340,
+        "wires": [
+            [
+                "bt_output_debug"
+            ]
+        ]
+    },
+    {
+        "id": "bt_output_debug",
+        "type": "debug",
+        "z": "d2f68fbacc625bad",
+        "name": "Backtest Performance Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1090,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "20097001e606e179",
+        "type": "comment",
+        "z": "d2f68fbacc625bad",
+        "name": "modify this flow to use global dataKey and dataSecret which are 'sip' plan keys:",
+        "info": "",
+        "x": 340,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "c994a750acf12da4",
+        "type": "inject",
+        "z": "d2f68fbacc625bad",
+        "name": "Trigger Backtest",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 480,
+        "wires": [
+            [
+                "812c1282e6b14083"
+            ]
+        ]
+    },
+    {
+        "id": "812c1282e6b14083",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "1. Initialize Storage",
+        "func": "flow.set(\"bt_accumulated_bars\", []);\n\nmsg.method = \"GET\";\n\n// Dynamically format date to a strict ISO string that Alpaca requires\nconst startDate = new Date(\"2026-01-01T00:00:00Z\").toISOString();\nmsg.url = `https://data.alpaca.markets/v2/stocks/bars?symbols=SPY&timeframe=15Min&start=${startDate}&limit=1000`;\n\nconst apiKey = global.get(\"dataKey\");\nconst apiSecret = global.get(\"dataSecret\");\n\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 480,
+        "wires": [
+            [
+                "1ab29b6dfe41285f"
+            ]
+        ]
+    },
+    {
+        "id": "1ab29b6dfe41285f",
+        "type": "http request",
+        "z": "d2f68fbacc625bad",
+        "name": "2. Fetch Alpaca Data",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 570,
+        "y": 480,
+        "wires": [
+            [
+                "95ddad4856807e82"
+            ]
+        ]
+    },
+    {
+        "id": "95ddad4856807e82",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "3. Pagination Gate",
+        "func": "let data;\n\nif (typeof msg.payload === \"string\") {\n    try {\n        data = JSON.parse(msg.payload);\n    } catch (e) {\n        node.status({ fill: \"red\", shape: \"dot\", text: \"Alpaca returned invalid text/HTML error\" });\n        return null;\n    }\n} else {\n    data = msg.payload;\n}\n\nif (!data || data.message || !data.bars || !data.bars[\"SPY\"]) {\n    const errorMsg = data?.message || \"Empty or invalid payload structure\";\n    node.status({ fill: \"red\", shape: \"dot\", text: `API Error: ${errorMsg}` });\n    return null;\n}\n\nlet allBars = flow.get(\"bt_accumulated_bars\") || [];\nallBars = allBars.concat(data.bars[\"SPY\"]);\nflow.set(\"bt_accumulated_bars\", allBars);\n\nnode.status({ fill: \"blue\", shape: \"ring\", text: `Collected ${allBars.length} bars...` });\n\nif (data.next_page_token) {\n    const startDate = new Date(\"2026-01-01T00:00:00Z\").toISOString();\n    const baseU = `https://data.alpaca.markets/v2/stocks/bars?symbols=SPY&timeframe=15Min&start=${startDate}&limit=1000`;\n    \n    // Encode the page token cleanly to handle any special characters\n    msg.url = `${baseU}&page_token=${encodeURIComponent(data.next_page_token)}`;\n    msg.payload = \"\"; \n\n    const apiKey = global.get(\"dataKey\");\n    const apiSecret = global.get(\"dataSecret\");\n    msg.headers = {\n        \"APCA-API-KEY-ID\": apiKey,\n        \"APCA-API-SECRET-KEY\": apiSecret,\n        \"Content-Type\": \"application/json\"\n    };\n    \n    setTimeout(() => {\n        node.send([msg, null]);\n    }, 200);\n    \n    return null; \n} else {\n    msg.payload = { accumulated_bars: allBars };\n    node.send([null, msg]);\n    return null;\n}",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 790,
+        "y": 480,
+        "wires": [
+            [
+                "1ab29b6dfe41285f"
+            ],
+            [
+                "6c56d09873d27ed4"
+            ]
+        ]
+    },
+    {
+        "id": "6c56d09873d27ed4",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "4. Run Analysis Engine",
+        "func": "const bars = msg.payload.accumulated_bars;\nif (!bars || bars.length === 0) return null;\n\nlet totalTrades = 0;\nlet winningTrades = 0;\nlet totalPnL = 0;\nlet openPosition = null; \n\nfor (let i = 0; i < bars.length; i++) {\n    const bar = bars[i];\n    const barDateStr = new Date(bar.t).toLocaleString(\"en-US\", { timeZone: \"America/New_York\" });\n    const nyDate = new Date(barDateStr);\n    \n    const hours = nyDate.getHours();\n    const minutes = nyDate.getMinutes();\n    \n    if (hours === 15 && minutes === 45) {\n        if (!openPosition) {\n            openPosition = { entryPrice: bar.c };\n        }\n    }\n    \n    if (hours === 9 && minutes === 45) {\n        if (openPosition) {\n            const pnl = bar.c - openPosition.entryPrice;\n            totalPnL += pnl;\n            totalTrades++;\n            if (pnl > 0) winningTrades++;\n            openPosition = null;\n        }\n    }\n}\n\nconst winRate = totalTrades > 0 ? (winningTrades / totalTrades) * 100 : 0;\n\nmsg.payload = {\n    summary: {\n        strategy: \"SPY Overnight Hold (3:45 PM Entry to 9:45 AM Exit)\",\n        periodStart: \"2026-01-01\",\n        totalTradesProcessed: totalTrades,\n        winningTrades: winningTrades,\n        losingTrades: totalTrades - winningTrades,\n        winRatePct: parseFloat(winRate.toFixed(2)) + \"%\",\n        cumulativeNetPnL: \"$\" + parseFloat(totalPnL.toFixed(2)) + \" per share\"\n    }\n};\n\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Backtest Complete!\" });\nflow.set(\"bt_accumulated_bars\", undefined);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1000,
+        "y": 520,
+        "wires": [
+            [
+                "6d05aa603130f40a"
+            ]
+        ]
+    },
+    {
+        "id": "6d05aa603130f40a",
+        "type": "debug",
+        "z": "d2f68fbacc625bad",
+        "name": "Final Results",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1190,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "verify_keys_trigger",
+        "type": "inject",
+        "z": "d2f68fbacc625bad",
+        "name": "Test Keys",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 140,
+        "y": 580,
+        "wires": [
+            [
+                "verify_keys_setup"
+            ]
+        ]
+    },
+    {
+        "id": "verify_keys_setup",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "1. Build Auth Request",
+        "func": "msg.method = \"GET\";\nmsg.url = \"https://api.alpaca.markets/v2/account\";\n\n// Retrieve your SIP keys\nconst apiKey = global.get(\"dataKey\");\nconst apiSecret = global.get(\"dataSecret\");\n\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 580,
+        "wires": [
+            [
+                "verify_keys_http"
+            ]
+        ]
+    },
+    {
+        "id": "verify_keys_http",
+        "type": "http request",
+        "z": "d2f68fbacc625bad",
+        "name": "2. Contact Alpaca",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 550,
+        "y": 580,
+        "wires": [
+            [
+                "verify_keys_eval"
+            ]
+        ]
+    },
+    {
+        "id": "verify_keys_eval",
+        "type": "function",
+        "z": "d2f68fbacc625bad",
+        "name": "3. Evaluate Response",
+        "func": "let res;\ntry {\n    res = JSON.parse(msg.payload);\n} catch(e) {\n    node.status({ fill: \"red\", shape: \"dot\", text: \"HTML Error / Invalid Response\" });\n    msg.payload = {\n        status: \"FAIL\",\n        error: \"Alpaca returned an HTML error page. Your keys are likely invalid or unrecognized.\",\n        raw: msg.payload.substring(0, 200)\n    };\n    return msg;\n}\n\nif (res.message || msg.statusCode !== 200) {\n    node.status({ fill: \"red\", shape: \"dot\", text: `Rejected: ${res.message || msg.statusCode}` });\n    msg.payload = {\n        status: \"REJECTED\",\n        code: msg.statusCode,\n        message: res.message || \"Authentication failed.\"\n    };\n} else {\n    node.status({ fill: \"green\", shape: \"dot\", text: \"Keys Valid!\" });\n    msg.payload = {\n        status: \"SUCCESS - KEYS ARE VALID\",\n        account_number: res.account_number,\n        currency: res.currency,\n        status: res.status,\n        crypto_tier: res.crypto_tier,\n        data_plan_hint: \"If historical 15m bars still fail, verify this account profile is subscribed to the Market Data SIP plan.\"\n    };\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 780,
+        "y": 580,
+        "wires": [
+            [
+                "verify_keys_debug"
+            ]
+        ]
+    },
+    {
+        "id": "verify_keys_debug",
+        "type": "debug",
+        "z": "d2f68fbacc625bad",
+        "name": "Key Status Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1000,
+        "y": 580,
+        "wires": []
+    }
+]

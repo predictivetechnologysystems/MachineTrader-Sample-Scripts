@@ -1,0 +1,106 @@
+[
+    {
+        "id": "f99e790240a82468",
+        "type": "function",
+        "z": "6911dc9b878a79d3",
+        "name": "bearish",
+        "func": "node.warn(\"bearish\")\nnode.warn(msg.payload)\nflow.set(\"newssent\", \"bearish\")\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 580,
+        "y": 660,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "93f211e7e551c7f3",
+        "type": "comment",
+        "z": "6911dc9b878a79d3",
+        "name": "Get News Signal. Avg daily sentiment = 2.6",
+        "info": "",
+        "x": 220,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "09b4e49d0c26b9f8",
+        "type": "inject",
+        "z": "6911dc9b878a79d3",
+        "name": "Get current Sentiment",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "25 09 * * 1,2,3,4,5",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "newsCurrentSent",
+        "payloadType": "global",
+        "x": 200,
+        "y": 680,
+        "wires": [
+            [
+                "a0b9df2cbfbcfba6"
+            ]
+        ]
+    },
+    {
+        "id": "a0b9df2cbfbcfba6",
+        "type": "switch",
+        "z": "6911dc9b878a79d3",
+        "name": "Signal strength",
+        "property": "payload",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "lte",
+                "v": "2.6",
+                "vt": "num"
+            },
+            {
+                "t": "gt",
+                "v": "2.6",
+                "vt": "num"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 400,
+        "y": 680,
+        "wires": [
+            [
+                "f99e790240a82468"
+            ],
+            [
+                "7726f9296e9262fc"
+            ]
+        ]
+    },
+    {
+        "id": "7726f9296e9262fc",
+        "type": "function",
+        "z": "6911dc9b878a79d3",
+        "name": "bearish",
+        "func": "node.warn(\"bullish\")\nnode.warn(msg.payload)\nflow.set(\"newssent\", \"bullish\")\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 580,
+        "y": 700,
+        "wires": [
+            []
+        ]
+    }
+]

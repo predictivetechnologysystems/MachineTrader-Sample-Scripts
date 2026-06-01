@@ -1,0 +1,517 @@
+[
+    {
+        "id": "0feb07c67a1beacb",
+        "type": "tab",
+        "label": "Alpaca End Points",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "e7cf35f683bf61e0",
+        "type": "inject",
+        "z": "0feb07c67a1beacb",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "this is a trading day",
+        "payloadType": "str",
+        "x": 190,
+        "y": 100,
+        "wires": [
+            [
+                "332647c9b9be8b74"
+            ]
+        ]
+    },
+    {
+        "id": "332647c9b9be8b74",
+        "type": "function",
+        "z": "0feb07c67a1beacb",
+        "name": "Trading Days",
+        "func": "// --- CONFIGURATION: Define your market holidays (YYYY-MM-DD) ---\n// Update this list annually based on your specific stock exchange\nconst marketHolidays = [\n    \"2026-01-01\", // New Year's Day\n    \"2026-01-19\", // Martin Luther King Jr. Day\n    \"2026-02-16\", // Washington's Birthday (Presidents' Day)\n    \"2026-04-03\", // Good Friday\n    \"2026-05-25\", // Memorial Day\n    \"2026-06-19\", // Juneteenth\n    \"2026-07-03\", // Independence Day (Observed)\n    \"2026-09-07\", // Labor Day\n    \"2026-11-26\", // Thanksgiving Day\n    \"2026-12-25\"  // Christmas Day\n];\n\n// Get the current date object\nconst now = new Date();\n\n// 1. Check for Weekends (0 = Sunday, 6 = Saturday)\nconst dayOfWeek = now.getDay();\nif (dayOfWeek === 0 || dayOfWeek === 6) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"Blocked: Weekend\" });\n    return null; // Halt the flow, do not pass msg forward\n}\n\n// 2. Format current date as YYYY-MM-DD (handling local timezone offsets)\nconst year = now.getFullYear();\nconst month = String(now.getMonth() + 1).padStart(2, '0');\nconst day = String(now.getDate()).padStart(2, '0');\nconst currentDateStr = `${year}-${month}-${day}`;\n\n// 3. Check for Market Holidays\nif (marketHolidays.includes(currentDateStr)) {\n    node.status({ fill: \"red\", shape: \"ring\", text: `Blocked: Holiday (${currentDateStr})` });\n    return null; // Halt the flow\n}\n\n// If it passes both checks, it's a valid trading day!\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Open: Trading Day\" });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 100,
+        "wires": [
+            [
+                "834258bdd0690b49"
+            ]
+        ]
+    },
+    {
+        "id": "834258bdd0690b49",
+        "type": "debug",
+        "z": "0feb07c67a1beacb",
+        "name": "debug 8",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 520,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "22b41b221d871814",
+        "type": "alpaca-data-last-quote",
+        "z": "0feb07c67a1beacb",
+        "conf": "0ced618a3a2038f5",
+        "symbol": "",
+        "name": "",
+        "x": 330,
+        "y": 180,
+        "wires": [
+            [
+                "3823ade47265b0d4"
+            ]
+        ]
+    },
+    {
+        "id": "2286691397f63693",
+        "type": "inject",
+        "z": "0feb07c67a1beacb",
+        "name": "",
+        "props": [
+            {
+                "p": "symbol",
+                "v": "SPY",
+                "vt": "str"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 110,
+        "y": 220,
+        "wires": [
+            [
+                "22b41b221d871814",
+                "4d9ade8601a5eb78",
+                "5a1a7056246fea6d"
+            ]
+        ]
+    },
+    {
+        "id": "3823ade47265b0d4",
+        "type": "debug",
+        "z": "0feb07c67a1beacb",
+        "name": "debug 9",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 600,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "4d9ade8601a5eb78",
+        "type": "alpaca-data-last-bar",
+        "z": "0feb07c67a1beacb",
+        "conf": "0ced618a3a2038f5",
+        "symbol": "",
+        "name": "",
+        "x": 320,
+        "y": 240,
+        "wires": [
+            [
+                "3823ade47265b0d4"
+            ]
+        ]
+    },
+    {
+        "id": "5a1a7056246fea6d",
+        "type": "alpaca-data-last-trade",
+        "z": "0feb07c67a1beacb",
+        "conf": "0ced618a3a2038f5",
+        "symbol": "",
+        "name": "",
+        "x": 330,
+        "y": 300,
+        "wires": [
+            [
+                "3823ade47265b0d4"
+            ]
+        ]
+    },
+    {
+        "id": "1fc9390d3f6be00d",
+        "type": "alpaca-data-crypto-last-trade",
+        "z": "0feb07c67a1beacb",
+        "conf": "0ced618a3a2038f5",
+        "symbol": "",
+        "name": "",
+        "x": 350,
+        "y": 360,
+        "wires": [
+            [
+                "3823ade47265b0d4"
+            ]
+        ]
+    },
+    {
+        "id": "02678f6a688691af",
+        "type": "inject",
+        "z": "0feb07c67a1beacb",
+        "name": "",
+        "props": [
+            {
+                "p": "symbol",
+                "v": "BTC/USD",
+                "vt": "str"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 110,
+        "y": 360,
+        "wires": [
+            [
+                "1fc9390d3f6be00d"
+            ]
+        ]
+    },
+    {
+        "id": "64d2d657f8fc8d07",
+        "type": "inject",
+        "z": "0feb07c67a1beacb",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 420,
+        "wires": [
+            [
+                "257017041935df6a"
+            ]
+        ]
+    },
+    {
+        "id": "257017041935df6a",
+        "type": "function",
+        "z": "0feb07c67a1beacb",
+        "name": "Orders",
+        "func": "const Alpaca = require('@alpacahq/alpaca-trade-api');\n\nconst alpaca = new Alpaca({\n  keyId: global.get(\"apiKeyP1\"),\n  secretKey: global.get(\"apiSecretP1\"),\n  paper: true,\n});\n\nasync function placeOrder() {\n  const order = await alpaca.createOrder({\n    symbol: 'ETHUSD',\n    qty: 0.1,\n    side: 'buy',\n    type: 'market',\n    time_in_force: 'day'\n  });\n  console.log(`Order completed. ID: ${order.id}`);\n}\n\nplaceOrder();",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 270,
+        "y": 420,
+        "wires": [
+            [
+                "638bd047f25462af"
+            ]
+        ]
+    },
+    {
+        "id": "b1eefd6cec95f0db",
+        "type": "function",
+        "z": "0feb07c67a1beacb",
+        "name": "store global api keys",
+        "func": "// --- CONFIGURATION: Input your Alpaca Keys here ---\nconst apiKey = \"PKDGCHNQJHX3PJR5VRGD3NGNSM\";\nconst apiSecret = \"6Ai8xZCXwJAiyCVNQZFHT6sk2CohfcN9Rf4hX9o6opa\";\n\n// Store the keys in Node-RED's global context memory\nglobal.set(\"alpacaApiKey\", apiKey);\nglobal.set(\"alpacaApiSecret\", apiSecret);\n\n// Update the node visual status for confirmation\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Credentials Stored Globally\" });\n\n// Pass the message along the flow if needed\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 300,
+        "y": 680,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "6ddab394bab6b648",
+        "type": "inject",
+        "z": "0feb07c67a1beacb",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 680,
+        "wires": [
+            [
+                "b1eefd6cec95f0db"
+            ]
+        ]
+    },
+    {
+        "id": "638bd047f25462af",
+        "type": "debug",
+        "z": "0feb07c67a1beacb",
+        "name": "debug 10",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 420,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "4e5d16e772b8c79f",
+        "type": "alpaca-order",
+        "z": "0feb07c67a1beacb",
+        "conf": "0ced618a3a2038f5",
+        "x": 410,
+        "y": 480,
+        "wires": [
+            [
+                "94f6a25c6d8341ef"
+            ]
+        ]
+    },
+    {
+        "id": "648687e6c0716a6a",
+        "type": "inject",
+        "z": "0feb07c67a1beacb",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 480,
+        "wires": [
+            [
+                "fd62e1e370a6d5a1"
+            ]
+        ]
+    },
+    {
+        "id": "fd62e1e370a6d5a1",
+        "type": "function",
+        "z": "0feb07c67a1beacb",
+        "name": "new order",
+        "func": "msg.payload = {\n    \"symbol\": \"ETHUSD\",\n    \"qty\": \"0.1\",\n    \"side\": \"buy\",\n    \"type\": \"market\",\n    \"time_in_force\": \"ioc\"\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 480,
+        "wires": [
+            [
+                "4e5d16e772b8c79f"
+            ]
+        ]
+    },
+    {
+        "id": "94f6a25c6d8341ef",
+        "type": "debug",
+        "z": "0feb07c67a1beacb",
+        "name": "debug 11",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 560,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "517f56ad9df97a15",
+        "type": "alpaca-query-order",
+        "z": "0feb07c67a1beacb",
+        "conf": "0ced618a3a2038f5",
+        "x": 280,
+        "y": 540,
+        "wires": [
+            [
+                "c753834cc2a86afd"
+            ]
+        ]
+    },
+    {
+        "id": "e10bd8cc1c9823e1",
+        "type": "inject",
+        "z": "0feb07c67a1beacb",
+        "name": "",
+        "props": [
+            {
+                "p": "id",
+                "v": "ffc53df3-04af-4136-8362-b6b0db452049",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 110,
+        "y": 540,
+        "wires": [
+            [
+                "517f56ad9df97a15"
+            ]
+        ]
+    },
+    {
+        "id": "c753834cc2a86afd",
+        "type": "debug",
+        "z": "0feb07c67a1beacb",
+        "name": "debug 12",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 440,
+        "y": 540,
+        "wires": []
+    },
+    {
+        "id": "ea45d6fb9488c212",
+        "type": "alpaca-position-query",
+        "z": "0feb07c67a1beacb",
+        "conf": "0ced618a3a2038f5",
+        "symbol": "",
+        "x": 310,
+        "y": 600,
+        "wires": [
+            [
+                "c5423a9b487be53a"
+            ]
+        ]
+    },
+    {
+        "id": "68192a10f4735e38",
+        "type": "inject",
+        "z": "0feb07c67a1beacb",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "ffc53df3-04af-4136-8362-b6b0db452049",
+        "payloadType": "str",
+        "x": 110,
+        "y": 600,
+        "wires": [
+            [
+                "ea45d6fb9488c212"
+            ]
+        ]
+    },
+    {
+        "id": "c5423a9b487be53a",
+        "type": "debug",
+        "z": "0feb07c67a1beacb",
+        "name": "debug 13",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 520,
+        "y": 600,
+        "wires": []
+    },
+    {
+        "id": "0ced618a3a2038f5",
+        "type": "alpaca-account",
+        "name": "Paper",
+        "keyId": "PK3LLGFMJXDHUQUQWB65XMP7JX",
+        "paper": true
+    }
+]

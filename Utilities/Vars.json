@@ -1,0 +1,22 @@
+[
+    {
+        "id": "74e5ed0274de39b7",
+        "type": "function",
+        "z": "a3180b3e38eb0308",
+        "name": "get vars",
+        "func": "msg.symbol = flow.get(\"symbol\")\nmsg.size = flow.get(\"size\")\nmsg.spread = flow.get(\"spread\")\nmsg.target = flow.get(\"target\")\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 620,
+        "y": 240,
+        "wires": [
+            [
+                "51e8c27556b73e31"
+            ]
+        ]
+    }
+]

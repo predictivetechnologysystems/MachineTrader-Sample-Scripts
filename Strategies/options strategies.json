@@ -1,0 +1,789 @@
+[
+    {
+        "id": "d99146276bf8b598",
+        "type": "tab",
+        "label": "Options Strategies",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "fe12b0b6e8e93d57",
+        "type": "comment",
+        "z": "d99146276bf8b598",
+        "name": "Create a Daily Bear Put Spread",
+        "info": "Write a daily Bear Put Spread options trading script in Node Red.\nUse Alpaca's multi-leg options endpoint \nSelect the appropriate wings to use for this spread.\nUse the ticker SPY \nUse the paper trading account in global apiKeyP2 and apiSecretP2\nIf you need data keys using 'sip' data, use the global keys dataKey and dataSecret\nThe spread is opened every morning M-Th on non holiday trading days at 9:40 AM EDT\nLiquidates every afternoon at 2:45 pm. \nRun Mon-Thursday on trading days.\n",
+        "x": 190,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "b188e567854887b5",
+        "type": "inject",
+        "z": "d99146276bf8b598",
+        "name": "Test Keys",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 140,
+        "y": 220,
+        "wires": [
+            [
+                "9fb412cf7b0594d0"
+            ]
+        ]
+    },
+    {
+        "id": "9fb412cf7b0594d0",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "1. Build Auth Request",
+        "func": "msg.method = \"GET\";\nmsg.url = \"https://paper-api.alpaca.markets/v2/account\";\n\n// Switched to retrieve your core trading keys and fixed the secret variable typo\nconst apiKey = global.get(\"apiKeyP2\");\nconst apiSecret = global.get(\"apiSecretP2\");\n\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 220,
+        "wires": [
+            [
+                "4ae73c6800109e97"
+            ]
+        ]
+    },
+    {
+        "id": "4ae73c6800109e97",
+        "type": "http request",
+        "z": "d99146276bf8b598",
+        "name": "2. Contact Alpaca",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 550,
+        "y": 220,
+        "wires": [
+            [
+                "8cb969098204b177"
+            ]
+        ]
+    },
+    {
+        "id": "8cb969098204b177",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "3. Evaluate Response",
+        "func": "let res;\ntry {\n    res = JSON.parse(msg.payload);\n} catch(e) {\n    node.status({ fill: \"red\", shape: \"dot\", text: \"HTML Error / Invalid Response\" });\n    msg.payload = {\n        status: \"FAIL\",\n        error: \"Alpaca returned an HTML error page. Your trading keys are likely invalid or unrecognized.\",\n        raw: msg.payload.substring(0, 200)\n    };\n    return msg;\n}\n\nif (res.message || msg.statusCode !== 200) {\n    node.status({ fill: \"red\", shape: \"dot\", text: `Rejected: ${res.message || msg.statusCode}` });\n    msg.payload = {\n        status: \"REJECTED\",\n        code: msg.statusCode,\n        message: res.message || \"Authentication failed.\"\n    };\n} else {\n    node.status({ fill: \"green\", shape: \"dot\", text: \"Trading Keys Valid!\" });\n    msg.payload = {\n        status: \"SUCCESS - TRADING KEYS ARE VALID\",\n        account_number: res.account_number,\n        currency: res.currency,\n        account_status: res.status,\n        buying_power: \"$\" + res.buying_power,\n        portfolio_value: \"$\" + res.portfolio_value,\n        cash: \"$\" + res.cash\n    };\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 780,
+        "y": 220,
+        "wires": [
+            [
+                "e5786a62fedf4b20"
+            ]
+        ]
+    },
+    {
+        "id": "e5786a62fedf4b20",
+        "type": "debug",
+        "z": "d99146276bf8b598",
+        "name": "Key Status Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1000,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "620beb6b0eae9647",
+        "type": "comment",
+        "z": "d99146276bf8b598",
+        "name": "Test the option trading keys",
+        "info": "",
+        "x": 180,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "87259e58b9050caf",
+        "type": "comment",
+        "z": "d99146276bf8b598",
+        "name": "Is account permitted to trade options",
+        "info": "",
+        "x": 190,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "f7c360b45242b592",
+        "type": "inject",
+        "z": "d99146276bf8b598",
+        "name": "Check Options Approval",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 190,
+        "y": 360,
+        "wires": [
+            [
+                "51bc4d268de3b611"
+            ]
+        ]
+    },
+    {
+        "id": "51bc4d268de3b611",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "1. Build Auth Request",
+        "func": "msg.method = \"GET\";\nmsg.url = \"https://paper-api.alpaca.markets/v2/account\";\n\nconst apiKey = global.get(\"apiKeyP2\");\nconst apiSecret = global.get(\"apiSecretP2\");\n\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 360,
+        "wires": [
+            [
+                "8d14fafa5b8418f8"
+            ]
+        ]
+    },
+    {
+        "id": "8d14fafa5b8418f8",
+        "type": "http request",
+        "z": "d99146276bf8b598",
+        "name": "2. Contact Alpaca",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 640,
+        "y": 360,
+        "wires": [
+            [
+                "125716448786827c"
+            ]
+        ]
+    },
+    {
+        "id": "125716448786827c",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "3. Evaluate Options Status",
+        "func": "let res;\ntry {\n    res = JSON.parse(msg.payload);\n} catch(e) {\n    node.status({ fill: \"red\", shape: \"dot\", text: \"HTML Error / Invalid Response\" });\n    msg.payload = {\n        status: \"FAIL\",\n        error: \"Alpaca returned an HTML error page. Verify your endpoint and P2 trading keys.\",\n        raw: msg.payload.substring(0, 200)\n    };\n    return msg;\n}\n\nif (res.message || msg.statusCode !== 200) {\n    node.status({ fill: \"red\", shape: \"dot\", text: `Rejected: ${res.message || msg.statusCode}` });\n    msg.payload = {\n        status: \"REJECTED\",\n        code: msg.statusCode,\n        message: res.message || \"Authentication failed.\"\n    };\n} else {\n    // Extract options configurations from Alpaca response profile\n    const optionsLevel = res.options_trading_level !== undefined ? res.options_trading_level : \"None\";\n    const optionsApproved = (optionsLevel !== \"None\" && optionsLevel > 0);\n    \n    let levelDescription = \"No Options Trading Access\";\n    if (optionsLevel === 1) levelDescription = \"Level 1: Covered Calls & Cash-Secured Puts\";\n    if (optionsLevel === 2) levelDescription = \"Level 2: Long Calls, Long Puts, & Straddles\";\n    if (optionsLevel === 3) levelDescription = \"Level 3: Multi-Leg Spreads (Iron Condors, Spreads)\";\n\n    if (optionsApproved) {\n        node.status({ fill: \"green\", shape: \"dot\", text: `Approved: Level ${optionsLevel}` });\n    } else {\n        node.status({ fill: \"yellow\", shape: \"ring\", text: \"Options: Not Approved\" });\n    }\n\n    msg.payload = {\n        account_number: res.account_number,\n        options_approved: optionsApproved,\n        options_trading_level: optionsLevel,\n        tier_clearance: levelDescription,\n        buying_power: \"$\" + parseFloat(res.options_buying_power || res.buying_power).toLocaleString(),\n        account_status: res.status\n    };\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 870,
+        "y": 360,
+        "wires": [
+            [
+                "b4a0315d17f9d299"
+            ]
+        ]
+    },
+    {
+        "id": "b4a0315d17f9d299",
+        "type": "debug",
+        "z": "d99146276bf8b598",
+        "name": "Options Status Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1110,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "b79d6db5598b5447",
+        "type": "comment",
+        "z": "d99146276bf8b598",
+        "name": "Gemini Reponse",
+        "info": "Strategy ArchitectureScheduling (cronplus): Manages the precise timing intervals.Monday Entry: \nFires at 9:40 AM EDT to fetch the options chain, calculate strike distances, \nand execute the multi-leg spread order.Thursday Exit: Fires at 2:45 PM EDT \nto retrieve open options positions and close them out completely.\nMulti-Leg Alpaca Order Entry: Buys a Long Put (~$0.50 \\Delta$) closer to the \nmoney and sells a Short Put (~$0.30 \\Delta$) further \nout of the money to form the debit spread.",
+        "x": 140,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "bear_put_spread_scheduler_mon",
+        "type": "inject",
+        "z": "d99146276bf8b598",
+        "name": "M-Th 9:40 AM Open",
+        "props": [
+            {
+                "p": "action",
+                "v": "OPEN",
+                "vt": "str"
+            },
+            {
+                "p": "ticker",
+                "v": "SPY",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "40 09 * * 1,2,3,4",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 170,
+        "y": 530,
+        "wires": [
+            [
+                "alpaca_market_data_fetch"
+            ]
+        ]
+    },
+    {
+        "id": "bear_put_spread_scheduler_thu",
+        "type": "inject",
+        "z": "d99146276bf8b598",
+        "name": "2:45 PM Close",
+        "props": [
+            {
+                "p": "action",
+                "v": "CLOSE",
+                "vt": "str"
+            },
+            {
+                "p": "ticker",
+                "v": "SPY",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "45 14 * * 1,2,3,4",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 580,
+        "wires": [
+            [
+                "alpaca_market_data_fetch"
+            ]
+        ]
+    },
+    {
+        "id": "alpaca_market_data_fetch",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "Fetch SPY Last Price (SIP)",
+        "func": "// Function Name: Fetch SPY Last Price (SIP)\nconst ticker = msg.ticker;\nconst dataKey = global.get(\"dataKey\");\nconst dataSecret = global.get(\"dataSecret\");\n\n// SIP plan: Use the singular 'snapshot' endpoint. \n// It returns the object directly for that ticker.\nmsg.url = `https://data.alpaca.markets/v2/stocks/${ticker}/snapshot`;\nmsg.method = \"GET\";\nmsg.headers = {\n    \"accept\": \"application/json\",\n    \"Apca-Api-Key-Id\": dataKey,\n    \"Apca-Api-Secret-Key\": dataSecret\n};\n\nreturn msg; \n\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 560,
+        "wires": [
+            [
+                "alpaca_sip_api_request"
+            ]
+        ]
+    },
+    {
+        "id": "alpaca_sip_api_request",
+        "type": "http request",
+        "z": "d99146276bf8b598",
+        "name": "SIP API Request",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 700,
+        "y": 560,
+        "wires": [
+            [
+                "alpaca_mleg_payload_builder"
+            ]
+        ]
+    },
+    {
+        "id": "alpaca_mleg_payload_builder",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "Build MLeg Payload",
+        "func": "const action = msg.action;\nconst ticker = msg.ticker;\n\n// Retrieve execution keys for paper trading\nconst apiKey = global.get(\"apiKeyP2\");\nconst apiSecret = global.get(\"apiSecretP2\");\n\n// EXTRACT PRICE FIX: The /snapshot endpoint returns the data directly at the root\nlet underlyingPrice = 0;\nif (msg.payload && msg.payload.latestTrade) {\n    underlyingPrice = msg.payload.latestTrade.p;\n}\n\n// Fallback logic\nif (!underlyingPrice || underlyingPrice === 0) {\n    underlyingPrice = 525.00; // Updated to current approximate SPY price\n    node.warn(\"Using fallback price for SPY options calculation\");\n} else {\n    node.log(`Successfully fetched SPY live price: $${underlyingPrice}`);\n}\n\n// 1. Calculate the standard Friday expiration string (YYMMDD)\nconst today = new Date();\nconst dayOfWeek = today.getDay();\nconst daysToFriday = 5 - dayOfWeek;\nconst expDate = new Date();\nexpDate.setDate(today.getDate() + daysToFriday);\nconst expString = expDate.toISOString().split('T')[0].replace(/-/g, '').substring(2);\n\n// 2. Map structural strikes\nconst longStrikePrice = Math.ceil(underlyingPrice);\nconst shortStrikePrice = longStrikePrice - 5;\n\nconst formatOSIStrike = (strike) => String(strike * 1000).padStart(8, '0');\nconst longStrikeOSI = formatOSIStrike(longStrikePrice);\nconst shortStrikeOSI = formatOSIStrike(shortStrikePrice);\n\n// Construct symbols\nconst longPutSymbol = `${ticker}${expString}P${longStrikeOSI}`;\nconst shortPutSymbol = `${ticker}${expString}P${shortStrikeOSI}`;\n\n// 3. Construct Multi-Leg API Properties\nmsg.url = \"https://paper-api.alpaca.markets/v2/orders\";\nmsg.method = \"POST\";\nmsg.headers = {\n    \"accept\": \"application/json\",\n    \"content-type\": \"application/json\",\n    \"Apca-Api-Key-Id\": apiKey,\n    \"Apca-Api-Secret-Key\": apiSecret\n};\n\nlet payload = {\n    \"order_class\": \"mleg\",\n    \"qty\": \"1\",\n    \"type\": \"market\",\n    \"time_in_force\": \"day\"\n};\n\nif (action === \"OPEN\") {\n    payload.legs = [\n        { \"symbol\": longPutSymbol, \"side\": \"buy\", \"ratio_qty\": \"1\" },\n        { \"symbol\": shortPutSymbol, \"side\": \"sell\", \"ratio_qty\": \"1\" }\n    ];\n} else if (action === \"CLOSE\") {\n    payload.legs = [\n        { \"symbol\": longPutSymbol, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": shortPutSymbol, \"side\": \"buy\", \"ratio_qty\": \"1\" }\n    ];\n}\n\nmsg.payload = payload;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 180,
+        "y": 660,
+        "wires": [
+            [
+                "alpaca_order_execution_http"
+            ]
+        ]
+    },
+    {
+        "id": "alpaca_order_execution_http",
+        "type": "http request",
+        "z": "d99146276bf8b598",
+        "name": "Submit MLeg Order",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 450,
+        "y": 660,
+        "wires": [
+            [
+                "debug_order_response"
+            ]
+        ]
+    },
+    {
+        "id": "debug_order_response",
+        "type": "debug",
+        "z": "d99146276bf8b598",
+        "name": "Execution Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 680,
+        "y": 660,
+        "wires": []
+    },
+    {
+        "id": "99aabaf17d456660",
+        "type": "inject",
+        "z": "d99146276bf8b598",
+        "name": "M-Th 9:40 AM Open IRON_CONDOR",
+        "props": [
+            {
+                "p": "action",
+                "v": "OPEN",
+                "vt": "str"
+            },
+            {
+                "p": "ticker",
+                "v": "NVDA",
+                "vt": "str"
+            },
+            {
+                "p": "strategy",
+                "v": "IRON_CONDOR",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "40 09 * * 1,2,3,4",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 210,
+        "y": 780,
+        "wires": [
+            [
+                "df3122e932863de8"
+            ]
+        ]
+    },
+    {
+        "id": "df3122e932863de8",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "Fetch TICKER Last Price (SIP)",
+        "func": "// Function Name: Fetch TICKER Last Price (SIP)\nconst ticker = msg.ticker;\nconst dataKey = global.get(\"dataKey\");\nconst dataSecret = global.get(\"dataSecret\");\n\n// SIP plan: Use the singular 'snapshot' endpoint. \n// It returns the object directly for that ticker.\nmsg.url = `https://data.alpaca.markets/v2/stocks/${ticker}/snapshot`;\nmsg.method = \"GET\";\nmsg.headers = {\n    \"accept\": \"application/json\",\n    \"Apca-Api-Key-Id\": dataKey,\n    \"Apca-Api-Secret-Key\": dataSecret\n};\n\nreturn msg; \n\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 530,
+        "y": 780,
+        "wires": [
+            [
+                "248d76330f48462c"
+            ]
+        ]
+    },
+    {
+        "id": "248d76330f48462c",
+        "type": "http request",
+        "z": "d99146276bf8b598",
+        "name": "SIP API Request",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 780,
+        "y": 780,
+        "wires": [
+            [
+                "90f44bd34bead79c"
+            ]
+        ]
+    },
+    {
+        "id": "90f44bd34bead79c",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "Build MLeg Payload",
+        "func": "const action = msg.action;\nconst ticker = msg.ticker;\nconst strategy = msg.strategy || \"BEAR_PUT\"; // Default to Bear Put\n\nconst apiKey = global.get(\"apiKeyP2\");\nconst apiSecret = global.get(\"apiSecretP2\");\n\n// 1. Fetch/Set Price\nlet underlyingPrice = 0;\nif (msg.payload && msg.payload.latestTrade) {\n    underlyingPrice = msg.payload.latestTrade.p;\n}\n\n// FAIL FAST: If price is missing, stop the entire flow and log an error\nif (!underlyingPrice || underlyingPrice === 0) {\n    node.error(\"CRITICAL: Failed to fetch market price for SPY. Aborting order execution to prevent invalid strikes.\");\n    return null; // This stops the flow from proceeding to the HTTP Request node\n}\n\nnode.log(`Successfully fetched SPY live price: $${underlyingPrice}`);\n\n// 2. Helpers\nconst formatOSIStrike = (strike) => String(strike * 1000).padStart(8, '0');\nconst today = new Date();\nconst expDate = new Date();\nexpDate.setDate(today.getDate() + (5 - today.getDay()));\nconst expString = expDate.toISOString().split('T')[0].replace(/-/g, '').substring(2);\n\n// 3. Define Legs based on Strategy\nlet legs = [];\nconst S = underlyingPrice;\n\nif (strategy === \"IRON_BUTTERFLY\") {\n    const atm = Math.round(S / 5) * 5;\n    legs = [\n        { \"symbol\": `${ticker}${expString}C${formatOSIStrike(atm)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(atm)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}C${formatOSIStrike(atm + 5)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(atm - 5)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" }\n    ];\n} else if (strategy === \"IRON_CONDOR\") {\n    const pShort = Math.floor(S * 0.95 / 5) * 5;\n    const cShort = Math.ceil(S * 1.05 / 5) * 5;\n    legs = [\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(pShort - 5)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(pShort)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}C${formatOSIStrike(cShort)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}C${formatOSIStrike(cShort + 5)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" }\n    ];\n} else { // Default: BEAR_PUT\n    const long = Math.ceil(S);\n    const short = long - 5;\n    legs = [\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(long)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(short)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" }\n    ];\n}\n\n// 4. Handle OPEN vs CLOSE\nif (action === \"CLOSE\") {\n    legs = legs.map(leg => ({\n        ...leg,\n        side: leg.side === \"buy\" ? \"sell\" : \"buy\"\n    }));\n}\n\n// 5. Finalize Payload\nmsg.url = \"https://paper-api.alpaca.markets/v2/orders\";\nmsg.method = \"POST\";\nmsg.headers = {\n    \"accept\": \"application/json\",\n    \"content-type\": \"application/json\",\n    \"Apca-Api-Key-Id\": apiKey,\n    \"Apca-Api-Secret-Key\": apiSecret\n};\n\nmsg.payload = {\n    \"order_class\": \"mleg\",\n    \"qty\": \"1\",\n    \"type\": \"market\",\n    \"time_in_force\": \"day\",\n    \"legs\": legs\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 160,
+        "y": 840,
+        "wires": [
+            [
+                "cb4be410949f1159"
+            ]
+        ]
+    },
+    {
+        "id": "cb4be410949f1159",
+        "type": "http request",
+        "z": "d99146276bf8b598",
+        "name": "Submit MLeg Order",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 430,
+        "y": 840,
+        "wires": [
+            [
+                "06ae5f91125a5e6c"
+            ]
+        ]
+    },
+    {
+        "id": "06ae5f91125a5e6c",
+        "type": "debug",
+        "z": "d99146276bf8b598",
+        "name": "Execution Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 660,
+        "y": 840,
+        "wires": []
+    },
+    {
+        "id": "499c8656b63b91c1",
+        "type": "comment",
+        "z": "d99146276bf8b598",
+        "name": "INJECT VALUES",
+        "info": "BEAR_PUT, IRON_CONDOR, IRON_BUTTERFLY",
+        "x": 240,
+        "y": 740,
+        "wires": []
+    },
+    {
+        "id": "226f82dddefeaa8e",
+        "type": "inject",
+        "z": "d99146276bf8b598",
+        "name": "M-Th 9:40 AM Open IRON_BUTTERFLY",
+        "props": [
+            {
+                "p": "action",
+                "v": "OPEN",
+                "vt": "str"
+            },
+            {
+                "p": "ticker",
+                "v": "TSLA",
+                "vt": "str"
+            },
+            {
+                "p": "strategy",
+                "v": "IRON_BUTTERFLY",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "40 09 * * 1,2,3,4",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 220,
+        "y": 1000,
+        "wires": [
+            [
+                "a49cf7fd1444cbcb"
+            ]
+        ]
+    },
+    {
+        "id": "a49cf7fd1444cbcb",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "Fetch TICKER Last Price (SIP)",
+        "func": "// Function Name: Fetch TICKER Last Price (SIP)\nconst ticker = msg.ticker;\nconst dataKey = global.get(\"dataKey\");\nconst dataSecret = global.get(\"dataSecret\");\n\n// SIP plan: Use the singular 'snapshot' endpoint. \n// It returns the object directly for that ticker.\nmsg.url = `https://data.alpaca.markets/v2/stocks/${ticker}/snapshot`;\nmsg.method = \"GET\";\nmsg.headers = {\n    \"accept\": \"application/json\",\n    \"Apca-Api-Key-Id\": dataKey,\n    \"Apca-Api-Secret-Key\": dataSecret\n};\n\nreturn msg; \n\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 550,
+        "y": 1000,
+        "wires": [
+            [
+                "fc113ceebb8126a9"
+            ]
+        ]
+    },
+    {
+        "id": "fc113ceebb8126a9",
+        "type": "http request",
+        "z": "d99146276bf8b598",
+        "name": "SIP API Request",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 800,
+        "y": 1000,
+        "wires": [
+            [
+                "92de649af229c03c"
+            ]
+        ]
+    },
+    {
+        "id": "92de649af229c03c",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "Build MLeg Payload",
+        "func": "const action = msg.action;\nconst ticker = msg.ticker;\nconst strategy = msg.strategy || \"BEAR_PUT\"; // Default to Bear Put\n\nconst apiKey = global.get(\"apiKeyP2\");\nconst apiSecret = global.get(\"apiSecretP2\");\n\n// 1. Fetch/Set Price\nlet underlyingPrice = 0;\nif (msg.payload && msg.payload.latestTrade) {\n    underlyingPrice = msg.payload.latestTrade.p;\n}\n\n// FAIL FAST: If price is missing, stop the entire flow and log an error\nif (!underlyingPrice || underlyingPrice === 0) {\n    node.error(\"CRITICAL: Failed to fetch market price for SPY. Aborting order execution to prevent invalid strikes.\");\n    return null; // This stops the flow from proceeding to the HTTP Request node\n}\n\nnode.log(`Successfully fetched SPY live price: $${underlyingPrice}`);\n\n// 2. Helpers\nconst formatOSIStrike = (strike) => String(strike * 1000).padStart(8, '0');\nconst today = new Date();\nconst expDate = new Date();\nexpDate.setDate(today.getDate() + (5 - today.getDay()));\nconst expString = expDate.toISOString().split('T')[0].replace(/-/g, '').substring(2);\n\n// 3. Define Legs based on Strategy\nlet legs = [];\nconst S = underlyingPrice;\n\nif (strategy === \"IRON_BUTTERFLY\") {\n    const atm = Math.round(S / 5) * 5;\n    legs = [\n        { \"symbol\": `${ticker}${expString}C${formatOSIStrike(atm)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(atm)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}C${formatOSIStrike(atm + 5)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(atm - 5)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" }\n    ];\n} else if (strategy === \"IRON_CONDOR\") {\n    const pShort = Math.floor(S * 0.95 / 5) * 5;\n    const cShort = Math.ceil(S * 1.05 / 5) * 5;\n    legs = [\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(pShort - 5)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(pShort)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}C${formatOSIStrike(cShort)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}C${formatOSIStrike(cShort + 5)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" }\n    ];\n} else { // Default: BEAR_PUT\n    const long = Math.ceil(S);\n    const short = long - 5;\n    legs = [\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(long)}`, \"side\": \"buy\", \"ratio_qty\": \"1\" },\n        { \"symbol\": `${ticker}${expString}P${formatOSIStrike(short)}`, \"side\": \"sell\", \"ratio_qty\": \"1\" }\n    ];\n}\n\n// 4. Handle OPEN vs CLOSE\nif (action === \"CLOSE\") {\n    legs = legs.map(leg => ({\n        ...leg,\n        side: leg.side === \"buy\" ? \"sell\" : \"buy\"\n    }));\n}\n\n// 5. Finalize Payload\nmsg.url = \"https://paper-api.alpaca.markets/v2/orders\";\nmsg.method = \"POST\";\nmsg.headers = {\n    \"accept\": \"application/json\",\n    \"content-type\": \"application/json\",\n    \"Apca-Api-Key-Id\": apiKey,\n    \"Apca-Api-Secret-Key\": apiSecret\n};\n\nmsg.payload = {\n    \"order_class\": \"mleg\",\n    \"qty\": \"1\",\n    \"type\": \"market\",\n    \"time_in_force\": \"day\",\n    \"legs\": legs\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 180,
+        "y": 1060,
+        "wires": [
+            [
+                "6adc9a8ed1476240"
+            ]
+        ]
+    },
+    {
+        "id": "6adc9a8ed1476240",
+        "type": "http request",
+        "z": "d99146276bf8b598",
+        "name": "Submit MLeg Order",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 450,
+        "y": 1060,
+        "wires": [
+            [
+                "0a63b5a5a176bf69"
+            ]
+        ]
+    },
+    {
+        "id": "0a63b5a5a176bf69",
+        "type": "debug",
+        "z": "d99146276bf8b598",
+        "name": "Execution Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 680,
+        "y": 1060,
+        "wires": []
+    },
+    {
+        "id": "ef2be22a282ce4cb",
+        "type": "comment",
+        "z": "d99146276bf8b598",
+        "name": "INJECT VALUES",
+        "info": "BEAR_PUT, IRON_CONDOR, IRON_BUTTERFLY",
+        "x": 280,
+        "y": 960,
+        "wires": []
+    },
+    {
+        "id": "b57a2b502467a39c",
+        "type": "inject",
+        "z": "d99146276bf8b598",
+        "name": "2:45 PM Close",
+        "props": [
+            {
+                "p": "action",
+                "v": "CLOSE",
+                "vt": "str"
+            },
+            {
+                "p": "ticker",
+                "v": "SPY",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "45 14 * * 1,2,3,4",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 1200,
+        "wires": [
+            [
+                "af041fadcec4f234"
+            ]
+        ]
+    },
+    {
+        "id": "84d7e7f7a53956d0",
+        "type": "comment",
+        "z": "d99146276bf8b598",
+        "name": "Liquidate",
+        "info": "Write a node red flow that liquidates any open positons in the \nalpaca account global apiKeyP1 and apiSecretP1 with market trades. \nRun again 1 min later. Keep running until all positions are closed.\n\n\n",
+        "x": 120,
+        "y": 1140,
+        "wires": []
+    },
+    {
+        "id": "33b01abef4c16bfc",
+        "type": "debug",
+        "z": "d99146276bf8b598",
+        "name": "debug 18",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 480,
+        "y": 1200,
+        "wires": []
+    },
+    {
+        "id": "af041fadcec4f234",
+        "type": "function",
+        "z": "d99146276bf8b598",
+        "name": "function 20",
+        "func": "// Retrieve your credentials\nconst key = global.get('apiKeyP2');\nconst secret = global.get('apiSecretP2');\n\n// This script receives the output of the 'Get Positions' call\nlet positions = msg.payload;\n\n// 1. If we have positions, liquidate everything\nif (Array.isArray(positions) && positions.length > 0) {\n    node.status({ fill: \"red\", shape: \"dot\", text: \"Liquidating \" + positions.length + \" positions...\" });\n\n    // Construct the close all request\n    msg.payload = {\n        \"method\": \"delete-all-positions\",\n        \"params\": { \"cancel_orders\": true }\n    };\n    return [msg, null]; // Output 1 sends to the Alpaca node\n}\n\n// 2. If no positions exist, stop the loop\nelse {\n    node.status({ fill: \"green\", shape: \"ring\", text: \"Account clear. Stopping loop.\" });\n\n    // Output 2 sends to the 'reset' input of the Trigger node\n    return [null, { \"reset\": true }];\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 330,
+        "y": 1200,
+        "wires": [
+            [
+                "33b01abef4c16bfc"
+            ]
+        ]
+    }
+]

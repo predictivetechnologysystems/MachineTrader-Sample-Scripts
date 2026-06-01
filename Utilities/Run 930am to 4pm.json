@@ -1,0 +1,22 @@
+[
+    {
+        "id": "38cc16c47a5df347",
+        "type": "function",
+        "z": "6911dc9b878a79d3",
+        "name": "9:30 - 4 pm",
+        "func": "const now = new Date();\nconst day = now.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday\nconst currentMinutes = now.getHours() * 60 + now.getMinutes();\n\n// Define time range in minutes since midnight\nconst startTime = 9 * 60 + 30; // 9:30 AM = 570 minutes\nconst endTime = 16 * 60;       // 4:00 PM = 960 minutes\n\n// Check if it's Monday to Friday and within time range\nif (day >= 1 && day <= 5 && currentMinutes >= startTime && currentMinutes <= endTime && flow.get(\"newssent\") == \"bullish\") {\n    // Your code here\n    node.warn(\"Running code between 9:30 AM and 4:00 PM, Monday to Friday\");\n    return msg;\n} else {\n    node.warn(\"Outside allowed time range or weekend\");\n}\n\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 240,
+        "wires": [
+            [
+                "29415f1fe6ac8709"
+            ]
+        ]
+    }
+]

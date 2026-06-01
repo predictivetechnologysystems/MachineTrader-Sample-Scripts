@@ -1,0 +1,79 @@
+[
+    {
+        "id": "2377d3207053d382",
+        "type": "function",
+        "z": "c511758f94af5f87",
+        "name": "Trading Node",
+        "func": "if ( msg.ask > 0){\nlet size = 10000 / msg.ask\nmsg.size = size.toFixed(0)}\n\n\n// buy logic\nif ( msg.spreadpct < 0.005 && msg.size > 0 && msg.bid > 0){\nmsg.payload = {\n    \"symbol\": msg.symbol,\n    \"qty\": msg.size,\n    \"side\": \"sell\",\n    \"type\": 'limit',\n    \"extended_time\": true,\n    \"limit_price\": msg.bid,\n    \"time_in_force\": \"gtc\"\n};\n\nnode.warn(msg.payload)\nreturn msg;\n}\n\n\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 300,
+        "y": 840,
+        "wires": [
+            [
+                "a79e32956a4d3928"
+            ]
+        ]
+    },
+    {
+        "id": "a79e32956a4d3928",
+        "type": "alpaca-order",
+        "z": "c511758f94af5f87",
+        "conf": "0ced618a3a2038f5",
+        "x": 470,
+        "y": 840,
+        "wires": [
+            [
+                "95b47c4b6eba5137",
+                "2f5f4fd30ed622be"
+            ]
+        ]
+    },
+    {
+        "id": "95b47c4b6eba5137",
+        "type": "function",
+        "z": "c511758f94af5f87",
+        "name": "Get trade ID",
+        "func": "let tradeid = msg.payload[\"id\"]\nnode.warn(\"Trade ID = \" + tradeid)\n\nmsg.id = tradeid\nflow.set(\"id\", msg.id)\nreturn msg\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 630,
+        "y": 820,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "2f5f4fd30ed622be",
+        "type": "function",
+        "z": "c511758f94af5f87",
+        "name": "Error handler",
+        "func": "// Handle the errors for trade orders rejected by Alpaca.\n// When Alpaca rejects a trade, it sends an error message.\n// Otherwise it sends a trade order submission confirmation, with the order details.\n\n// Get the error message.\n// The error message is not undefined because Alpaca rejected the trade order.\n\nlet errorm = msg.payload[\"message\"]\n\nif ( errorm === undefined) {\n    //node.warn(\"do nothing\")\n}\n else {\nnode.warn(\"Trade was rejected\") \nnode.warn(errorm)\nlet codev = msg.payload[\"code\"] // Get the error code\nnode.warn(\"Error code \" + codev) \n}\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 630,
+        "y": 860,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "0ced618a3a2038f5",
+        "type": "alpaca-account",
+        "name": "Paper",
+        "keyId": "PK8GZA5FZQP0TN7U9T7F",
+        "paper": true
+    }
+]

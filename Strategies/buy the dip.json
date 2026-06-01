@@ -1,0 +1,163 @@
+[
+    {
+        "id": "549f166fd474dd66",
+        "type": "tab",
+        "label": "buy the dip",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "73d5ecb93ff908c8",
+        "type": "comment",
+        "z": "549f166fd474dd66",
+        "name": "Enter this prompt into Gemini",
+        "info": "give me a \"buy the dip\" strategy in Node Red using the ticker SPY\nrun every trading day between 9:30 am and 4 pm\nuse the api keys are stored as globals apiKeyP1 and apiSecretP1\n ",
+        "x": 200,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "strategy_interval_clock",
+        "type": "inject",
+        "z": "549f166fd474dd66",
+        "name": "Every 15 Mins",
+        "props": [],
+        "repeat": "900",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 180,
+        "y": 140,
+        "wires": [
+            [
+                "market_hours_filter"
+            ]
+        ]
+    },
+    {
+        "id": "market_hours_filter",
+        "type": "function",
+        "z": "549f166fd474dd66",
+        "name": "9:30 AM - 4 PM EST Filter",
+        "func": "// Convert current time to New York/EST time context\nconst nyTime = new Date().toLocaleString(\"en-US\", { timeZone: \"America/New_York\" });\nconst estDate = new Date(nyTime);\n\nconst day = estDate.getDay();\nconst hours = estDate.getHours();\nconst minutes = estDate.getMinutes();\n\n// 1. Filter out Weekends (0 = Sunday, 6 = Saturday)\nif (day === 0 || day === 6) {\n    node.status({ fill: \"grey\", shape: \"ring\", text: \"Market closed (Weekend)\" });\n    return null;\n}\n\n// 2. Convert current time to total minutes since midnight\nconst currentMinutes = (hours * 60) + minutes;\nconst marketOpen = (9 * 60) + 30; // 9:30 AM = 570 mins\nconst marketClose = 16 * 60;       // 4:00 PM = 960 mins\n\nif (currentMinutes >= marketOpen && currentMinutes < marketClose) {\n    node.status({ fill: \"green\", shape: \"dot\", text: \"Market Open - Executing Strategy\" });\n    return msg;\n} else {\n    node.status({ fill: \"grey\", shape: \"ring\", text: \"Outside Market Hours\" });\n    return null;\n}",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 140,
+        "wires": [
+            [
+                "set_alpaca_data_url"
+            ]
+        ]
+    },
+    {
+        "id": "set_alpaca_data_url",
+        "type": "function",
+        "z": "549f166fd474dd66",
+        "name": "Set Headers & URL",
+        "func": "msg.method = \"GET\";\nmsg.url = \"https://data.alpaca.markets/v2/stocks/bars?symbols=SPY&timeframe=15Min&limit=50\";\n\n// Pull variables from global context namespaces\nconst apiKey = global.get(\"apiKeyP1\");\nconst apiSecret = global.get(\"apiSecretP1\");\n\nmsg.headers = {\n    \"APCA-API-KEY-ID\": apiKey,\n    \"APCA-API-SECRET-KEY\": apiSecret,\n    \"Content-Type\": \"application/json\"\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 630,
+        "y": 140,
+        "wires": [
+            [
+                "alpaca_data_http"
+            ]
+        ]
+    },
+    {
+        "id": "alpaca_data_http",
+        "type": "http request",
+        "z": "549f166fd474dd66",
+        "name": "Fetch SPY Bars",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 830,
+        "y": 140,
+        "wires": [
+            [
+                "rsi_core_logic"
+            ]
+        ]
+    },
+    {
+        "id": "rsi_core_logic",
+        "type": "function",
+        "z": "549f166fd474dd66",
+        "name": "RSI Calculation & Order Trigger",
+        "func": "if (!msg.payload || !msg.payload.bars || !msg.payload.bars[\"SPY\"]) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"Invalid data payload received\" });\n    return null;\n}\n\nconst bars = msg.payload.bars[\"SPY\"];\nif (bars.length < 15) {\n    node.status({ fill: \"yellow\", shape: \"ring\", text: \"Insufficient data window\" });\n    return null;\n}\n\nconst closes = bars.map(b => b.c);\n\n// --- Wilder's Smoothed RSI Algorithm ---\nlet gains = [];\nlet losses = [];\n\nfor (let i = 1; i < closes.length; i++) {\n    const diff = closes[i] - closes[i - 1];\n    gains.push(diff > 0 ? diff : 0);\n    losses.push(diff < 0 ? Math.abs(diff) : 0);\n}\n\nlet avgGain = gains.slice(0, 14).reduce((a, b) => a + b, 0) / 14;\nlet avgLoss = losses.slice(0, 14).reduce((a, b) => a + b, 0) / 14;\n\nfor (let i = 14; i < gains.length; i++) {\n    avgGain = ((avgGain * 13) + gains[i]) / 14;\n    avgLoss = ((avgLoss * 13) + losses[i]) / 14;\n}\n\nlet rsi = 100;\nif (avgLoss !== 0) {\n    const rs = avgGain / avgLoss;\n    rsi = 100 - (100 / (1 + rs));\n}\n\n// --- Strategy State Tracker ---\nlet isPositionOpen = flow.get(\"spy_dip_bought\") || false;\nconst RSI_OVERSOLD = 30;\nconst RSI_EXIT = 50;\n\nif (rsi <= RSI_OVERSOLD && !isPositionOpen) {\n    flow.set(\"spy_dip_bought\", true);\n\n    const apiKey = global.get(\"apiKeyP1\");\n    const apiSecret = global.get(\"apiSecretP1\");\n\n    msg.url = \"https://paper-api.alpaca.markets/v2/orders\";\n    msg.method = \"POST\";\n    msg.headers = {\n        \"APCA-API-KEY-ID\": apiKey,\n        \"APCA-API-SECRET-KEY\": apiSecret,\n        \"Content-Type\": \"application/json\"\n    };\n    msg.payload = {\n        \"symbol\": \"SPY\",\n        \"qty\": \"1\",\n        \"side\": \"buy\",\n        \"type\": \"market\",\n        \"time_in_force\": \"day\"\n    };\n    \n    node.status({ fill: \"green\", shape: \"dot\", text: `Buy triggered! RSI: ${rsi.toFixed(2)}` });\n    return msg;\n\n} else if (rsi > RSI_EXIT && isPositionOpen) {\n    flow.set(\"spy_dip_bought\", false);\n    node.status({ fill: \"blue\", shape: \"ring\", text: `Reset lock. RSI recovered to ${rsi.toFixed(2)}` });\n    return null;\n} else {\n    node.status({ fill: \"grey\", shape: \"ring\", text: `RSI: ${rsi.toFixed(2)} | Position state: ${isPositionOpen}` });\n    return null;\n}",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 260,
+        "wires": [
+            [
+                "alpaca_order_http"
+            ]
+        ]
+    },
+    {
+        "id": "alpaca_order_http",
+        "type": "http request",
+        "z": "549f166fd474dd66",
+        "name": "Execute Order",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 730,
+        "y": 260,
+        "wires": [
+            [
+                "strategy_log_debug"
+            ]
+        ]
+    },
+    {
+        "id": "strategy_log_debug",
+        "type": "debug",
+        "z": "549f166fd474dd66",
+        "name": "Order Response Log",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 930,
+        "y": 260,
+        "wires": []
+    }
+]

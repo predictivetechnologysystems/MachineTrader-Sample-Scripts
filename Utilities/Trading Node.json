@@ -1,0 +1,42 @@
+[
+    {
+        "id": "1a6d86878ff45804",
+        "type": "function",
+        "z": "6911dc9b878a79d3",
+        "name": "Trading Node",
+        "func": "let position = flow.get(\"position\")\nlet gain = flow.get(\"gain\")\nnode.warn(\"Positiion: \" +position+ \" Gain: \" +gain)\n\n// start by selling any long positions\nif (position > 0) {\n    msg.payload = {\n        \"symbol\": msg.symbol,\n        \"qty\": msg.size,\n        \"side\": \"sell\",\n        \"type\": 'limit',\n        //   \"extended_time\": true,\n        \"limit_price\": msg.bid,\n        \"time_in_force\": \"gtc\"\n    };\n\n    node.warn(msg.payload)\n    return msg;\n}\n\n// buy logic\nelse if ( msg.spreadpct < 0.005 && position == 0){\nmsg.payload = {\n    \"symbol\": msg.symbol,\n    \"qty\": msg.size,\n    \"side\": \"sell\",\n    \"type\": 'limit',\n //   \"extended_time\": true,\n    \"limit_price\": msg.bid,\n    \"time_in_force\": \"gtc\"\n};\n\nnode.warn(msg.payload)\nreturn msg;\n}\n\n\n// sell if profit target exceeded\nelse if ( gain > flow.get(\"profittarget\") && position > 0) {\n    msg.payload = {\n        \"symbol\": msg.symbol,\n        \"qty\": msg.size,\n        \"side\": \"buy\",\n        \"type\": 'limit',\n        //   \"extended_time\": true,\n        \"limit_price\": msg.ask,\n        \"time_in_force\": \"gtc\"\n    };\n\n    node.warn(msg.payload)\n    return msg;\n}\n\n\nconst now = new Date();\nconst hours = now.getHours();\nconst minutes = now.getMinutes();\n\n// liquidate position at market close\nif (hours === 15 && minutes === 59 && position  > 0) {\n    msg.payload = {\n        \"symbol\": msg.symbol,\n        \"qty\": msg.size,\n        \"side\": \"buy\",\n        \"type\": 'limit',\n        //   \"extended_time\": true,\n        \"limit_price\": msg.ask,\n        \"time_in_force\": \"gtc\"\n    };\n\n    node.warn(msg.payload)\n    return msg;\n}\n\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 520,
+        "wires": [
+            [
+                "41de010fa0637302"
+            ]
+        ]
+    },
+    {
+        "id": "41de010fa0637302",
+        "type": "alpaca-order",
+        "z": "6911dc9b878a79d3",
+        "conf": "0ced618a3a2038f5",
+        "x": 430,
+        "y": 520,
+        "wires": [
+            [
+                "bbecaa112e467341"
+            ]
+        ]
+    },
+    {
+        "id": "0ced618a3a2038f5",
+        "type": "alpaca-account",
+        "name": "Paper",
+        "keyId": "PK8GZA5FZQP0TN7U9T7F",
+        "paper": true
+    }
+]

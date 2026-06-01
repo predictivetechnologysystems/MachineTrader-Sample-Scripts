@@ -1,0 +1,20 @@
+[
+    {
+        "id": "d0c6b0a6588899c9",
+        "type": "function",
+        "z": "a3180b3e38eb0308",
+        "name": "Save position values",
+        "func": "node.warn(msg.payload[\"qty\"])\nlet qty = msg.payload[\"qty\"]\n\nif ( qty > 0 || qty < 0) { flow.set(\"position\", qty)}\nelse { flow.set(\"position\", 0)}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 620,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    }
+]

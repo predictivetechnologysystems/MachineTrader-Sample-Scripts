@@ -1,0 +1,64 @@
+[
+    {
+        "id": "bc558dfd06630979",
+        "type": "function",
+        "z": "6911dc9b878a79d3",
+        "name": "calculate spread",
+        "func": "//node.warn(msg.payload)\nmsg.timestamp = msg.payload[\"timestamp\"]\nmsg.ask = msg.payload[\"ask_price\"]\nmsg.bid = msg.payload[\"bid_price\"]\nmsg.spread = msg.ask - msg.bid\nmsg.spreadpct = msg.spread / msg.ask\n//node.warn(\"Ask: \" +msg.ask+ \" Bid: \" +msg.bid+ \" Spread: \" +msg.spread+ \" Percent: \" +msg.spreadpct)\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1040,
+        "y": 440,
+        "wires": [
+            [
+                "1a6d86878ff45804"
+            ]
+        ]
+    },
+    {
+        "id": "38a31614737e6912",
+        "type": "function",
+        "z": "6911dc9b878a79d3",
+        "name": "get vars",
+        "func": "msg.symbol = flow.get(\"symbol\")\nmsg.size = flow.get(\"size\")\nmsg.spread = flow.get(\"spread\")\nmsg.target = flow.get(\"target\")\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 620,
+        "y": 440,
+        "wires": [
+            [
+                "c0aacc57c6907c75"
+            ]
+        ]
+    },
+    {
+        "id": "c0aacc57c6907c75",
+        "type": "alpaca-data-last-quote",
+        "z": "6911dc9b878a79d3",
+        "conf": "0ced618a3a2038f5",
+        "symbol": "",
+        "name": "",
+        "x": 810,
+        "y": 440,
+        "wires": [
+            [
+                "bc558dfd06630979"
+            ]
+        ]
+    },
+    {
+        "id": "0ced618a3a2038f5",
+        "type": "alpaca-account",
+        "name": "Paper",
+        "keyId": "PK8GZA5FZQP0TN7U9T7F",
+        "paper": true
+    }
+]

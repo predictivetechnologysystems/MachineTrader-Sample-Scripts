@@ -1,0 +1,20 @@
+[
+    {
+        "id": "7b48d1baeb010cf8",
+        "type": "function",
+        "z": "d07ff15e453077bd",
+        "name": "use values between 13:30 and 20:00",
+        "func": "// Include only times between 13:30 and 20:00.\n// Note: Alpaca's Data API returns range bars with timestamps in UTC (Coordinated Universal Time).\n\nlet array = flow.get(\"file name\")\nconst arr = array.filter(item => {\nconst date = new Date(item.t);\nconst hours = date.getUTCHours();\nconst minutes = date.getUTCMinutes();\nconst timeInMinutes = hours * 60 + minutes;\n\n// UTC 13:30 = 810 minutes, UTC 20:00 = 1200 minutes\nreturn timeInMinutes >= 810 && timeInMinutes <= 1200;\n});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 470,
+        "y": 400,
+        "wires": [
+            []
+        ]
+    }
+]

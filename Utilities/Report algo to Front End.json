@@ -1,0 +1,59 @@
+[
+    {
+        "id": "26885215eb421a16",
+        "type": "inject",
+        "z": "a3180b3e38eb0308",
+        "name": "One-time",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 140,
+        "y": 40,
+        "wires": [
+            [
+                "80db2ccc8268c159"
+            ]
+        ]
+    },
+    {
+        "id": "80db2ccc8268c159",
+        "type": "function",
+        "z": "a3180b3e38eb0308",
+        "name": "define strategy",
+        "func": "msg.id = Math.floor(Date.now() / 1000);\nmsg.localDateTime = new Date();\nmsg.algo_name = \"Simple GLD Scraper\"\nmsg.symbol = 'GLD'\nflow.set(\"symbol\", msg.symbol)\nflow.set(\"size\", 100)\nflow.set(\"profittarget\", 0.002) // 0.2% annualized 50.4%\nflow.set(\"targetspread\", 0.0005) // 0.05%\n\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 300,
+        "y": 40,
+        "wires": [
+            [
+                "9d94239e58b31b34"
+            ]
+        ]
+    },
+    {
+        "id": "9d94239e58b31b34",
+        "type": "function",
+        "z": "a3180b3e38eb0308",
+        "name": "save as Algo Strategy",
+        "func": "let algo = global.set(\"algos\", []) // first algo only\nalgo = global.get(\"algos\")\n\nconst algoData = {\n        login: \"\",\n        id: msg.id,\n        account: \"paper\",\n        algo_name: msg.algo_name,\n        algo_type: \"scraper\",\n        strategy_type: \"\",\n        status: msg.localDateTime,\n        sells: \"\",\n        buys: \"\",\n        unrealized_profit: \"\",\n        benchmark: \"\",\n        benchmark_start: 0,\n        portfolio_size: 0,\n        gain_today: 0,\n        pctgain_today: 0,\n        gain_alltime: 0,\n        pctgain_alltime: 0,\n        pctbench_today: 0,\n        pctbench_alltime: 0,\n        info_ratio: 0,\n        tickers: msg.symbol,\n        asset_class: \"\",\n        number: 0,\n        net: \"\" \n};\n\nalgo.push(algoData)\nnode.warn(algo)\nglobal.set(\"algos\", algo)\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 500,
+        "y": 40,
+        "wires": [
+            []
+        ]
+    }
+]
